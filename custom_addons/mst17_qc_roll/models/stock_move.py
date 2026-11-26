@@ -51,12 +51,14 @@ class StockMove(models.Model):
 
     def _mst_log_roll_moves(self):
         """Roll history of done transfers. QC documents (Simplified MO, Scrap) log their own lines."""
-        vals_list = []
+        vals_list, received = [], self.env["stock.lot"]
         for move in self.filtered(lambda m: m.state == "done"):
             lines = move.move_line_ids.filtered(lambda line: line.lot_id.mst_is_roll_id)
             event = lines and move._mst_roll_event()
             if not event:
                 continue
+            if event == "masuk":
+                received |= lines.lot_id
             document = move.picking_id or move
             vals_list += [{
                 "lot_id": line.lot_id.id,
@@ -69,3 +71,7 @@ class StockMove(models.Model):
             } for line in lines]
         if vals_list:
             self.env["mst.roll.history"].sudo().create(vals_list)
+        # The label is printed at Input Roll on the receipt (Tahap 1), so it shows the received roll.
+        received.invalidate_recordset(["product_qty"])
+        for lot in received:
+            lot.sudo().write(lot._mst_label_values())

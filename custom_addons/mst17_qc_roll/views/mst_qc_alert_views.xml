@@ -46,6 +46,7 @@
                             <field name="qty_down"/>
                             <field name="qty_scrap"/>
                             <field name="qty_diff"/>
+                            <field name="defect_points"/>
                         </group>
                     </group>
                     <field name="reason"/>

@@ -7,7 +7,7 @@ from odoo.tools import float_compare
 
 class StockReservation(models.Model):
     """Booking Stock: free stock held for one quotation line ("Book Stock"), no approval."""
-    _name = "mst.stock.reservation"
+    _name = "stock.reservation"
     _inherit = "mst.stock.hold.mixin"
     _description = "Stock Reservation"
     _order = "id desc"
@@ -29,11 +29,17 @@ class StockReservation(models.Model):
                                       default="booked", required=True, readonly=True, copy=False)
     used_qty = fields.Float(string="Utilized Qty")
     note = fields.Text(string="Notes")
+    description = fields.Char(string="Description", compute="_compute_description", store=True)
 
     @api.model
     def _default_date_validity(self):
         days = int(self.env["ir.config_parameter"].sudo().get_param("mst17_sales_booking.validity_days", 30))
         return fields.Date.context_today(self) + timedelta(days=days)
+
+    @api.depends("sale_order_id.name")
+    def _compute_description(self):
+        for rec in self:
+            rec.description = rec.sale_order_id.name
 
     @api.depends("sale_order_line_id")
     def _compute_location_id(self):
@@ -47,7 +53,7 @@ class StockReservation(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             if vals.get("name", "New") == "New":
-                vals["name"] = self.env["ir.sequence"].next_by_code("mst.stock.reservation") or "New"
+                vals["name"] = self.env["ir.sequence"].next_by_code("stock.reservation") or "New"
         return super().create(vals_list)
 
     def _check_booked(self):

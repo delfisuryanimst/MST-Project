@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- live: Sales Administrator + Sales User (Own Documents) -->
+    <record id="sale_blanket_order.menu_blanket_order_config" model="ir.ui.menu">
+        <field name="groups_id" eval="[Command.link(ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+</odoo>

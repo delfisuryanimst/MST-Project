@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="stock_reservation_tree" model="ir.ui.view">
+        <field name="name">stock.reservation.tree.blanket</field>
+        <field name="model">stock.reservation</field>
+        <field name="inherit_id" ref="mst17_sales_booking.stock_reservation_tree"/>
+        <field name="arch" type="xml">
+            <field name="sale_order_id" position="before">
+                <field name="blanket_order_id" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="stock_reservation_form" model="ir.ui.view">
+        <field name="name">stock.reservation.form.blanket</field>
+        <field name="model">stock.reservation</field>
+        <field name="inherit_id" ref="mst17_sales_booking.stock_reservation_form"/>
+        <field name="arch" type="xml">
+            <field name="sale_order_id" position="before">
+                <field name="blanket_order_id" invisible="not blanket_order_id"/>
+                <field name="parent_id" invisible="not parent_id"/>
+            </field>
+            <field name="sale_order_id" position="attributes">
+                <attribute name="invisible">not sale_order_id</attribute>
+            </field>
+            <field name="sale_order_line_id" position="attributes">
+                <attribute name="invisible">not sale_order_line_id</attribute>
+            </field>
+            <field name="released_qty" position="after">
+                <field name="initial_qty" invisible="parent_id or not blanket_line_id"/>
+                <field name="allocated_qty" invisible="parent_id or not blanket_line_id"/>
+            </field>
+            <field name="note" position="before">
+                <field name="blanket_line_id" invisible="1"/>
+                <notebook invisible="parent_id or not blanket_line_id">
+                    <page string="Order Bookings" name="order_bookings">
+                        <field name="child_ids" readonly="1">
+                            <tree>
+                                <field name="name"/>
+                                <field name="sale_order_id"/>
+                                <field name="product_uom_qty" string="Booked Qty" sum="Total"/>
+                                <field name="used_qty" sum="Total"/>
+                                <field name="released_qty" sum="Total"/>
+                                <field name="held_qty" sum="Total"/>
+                                <field name="product_uom" groups="uom.group_uom"/>
+                                <field name="booking_status" widget="badge"
+                                       decoration-success="booking_status == 'booked'"/>
+                            </tree>
+                        </field>
+                    </page>
+                </notebook>
+            </field>
+        </field>
+    </record>
+
+    <record id="stock_reservation_search" model="ir.ui.view">
+        <field name="name">stock.reservation.search.blanket</field>
+        <field name="model">stock.reservation</field>
+        <field name="inherit_id" ref="mst17_sales_booking.stock_reservation_search"/>
+        <field name="arch" type="xml">
+            <field name="sale_order_id" position="after">
+                <field name="blanket_order_id"/>
+            </field>
+            <filter name="done" position="after">
+                <filter name="blanket" string="Blanket Bookings"
+                        domain="[('blanket_line_id', '!=', False), ('parent_id', '=', False)]"/>
+            </filter>
+        </field>
+    </record>
+</odoo>

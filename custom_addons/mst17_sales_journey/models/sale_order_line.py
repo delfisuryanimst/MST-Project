@@ -1,32 +1,36 @@
 import json
 from collections import defaultdict
+from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.osv import expression
 from odoo.tools import split_every
 
+# Texts follow the TSD (FDD R-01, R-03, Lampiran B).
 JOURNEY_STAGES = [
-    ("quotation", "Quotation / Booking"),
-    ("production", "In Production"),
-    ("qc", "Arrived, Waiting QC"),
-    ("ready", "Ready on Rack"),
-    ("partial", "Partially Delivered"),
-    ("to_invoice", "Delivered, To Invoice"),
-    ("done", "Done"),
-    ("cancel", "Cancelled"),
+    ("quotation", "Quotation / booking"),
+    ("production", "Produksi di vendor"),
+    ("qc", "Datang & QC"),
+    ("ready", "Siap kirim di rak"),
+    ("partial", "Sebagian dikirim"),
+    ("to_invoice", "Terkirim belum diinvoice"),
+    ("done", "Selesai"),
+    ("cancel", "Dibatalkan"),
 ]
 
 JOURNEY_CONCLUSIONS = [
-    ("ready", "Ready to Deliver"),
-    ("waiting_qc", "In Warehouse, Waiting Inspection"),
-    ("short", "Incomplete"),
+    ("ready", "Barang siap dikirim"),
+    ("waiting_qc", "Barang sudah di gudang, menunggu inspect sebelum dikirim"),
+    ("short", "Barang belum lengkap"),
 ]
 
 INVOICE_STATES = [
-    ("none", "Not Invoiced"),
-    ("partial", "Partially Invoiced"),
-    ("full", "Fully Invoiced"),
+    ("none", "Belum diinvoice"),
+    ("partial", "Sebagian diinvoice"),
+    ("full", "Sudah diinvoice"),
 ]
+
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 
 # The cron saves its work after every batch, so no row stays locked for the whole run.
 CRON_BATCH_SIZE = 500
@@ -40,21 +44,25 @@ class SaleOrderLine(models.Model):
     journey_data = fields.Text(compute="_compute_journey_data")
 
     # Stored copy of the main numbers, filled by the cron, so the list can filter and group.
-    journey_stage = fields.Selection(JOURNEY_STAGES, string="Current Stage", readonly=True, index=True)
-    journey_conclusion = fields.Selection(JOURNEY_CONCLUSIONS, string="Conclusion", readonly=True)
-    journey_short_qty = fields.Float(string="Missing Quantity", readonly=True, digits="Product Unit of Measure")
-    journey_qty_remaining = fields.Float(string="Remaining to Deliver", readonly=True,
+    journey_stage = fields.Selection(JOURNEY_STAGES, string="Tahap sekarang", readonly=True, index=True)
+    journey_conclusion = fields.Selection(JOURNEY_CONCLUSIONS, string="Kesimpulan", readonly=True)
+    journey_short_qty = fields.Float(string="Kurang", readonly=True, digits="Product Unit of Measure")
+    journey_qty_remaining = fields.Float(string="Sisa kirim", readonly=True,
                                          digits="Product Unit of Measure")
-    journey_qc_age = fields.Integer(string="QC Age (Days)", readonly=True,
-                                    help="Days since the oldest batch still in the QC location arrived.")
-    journey_qc_warning = fields.Boolean(string="Waiting QC Too Long", readonly=True,
-                                        help="A batch has been in the QC location longer than the warning limit.")
-    journey_shared = fields.Boolean(string="Shared Production", readonly=True,
-                                    help="The purchase behind this line is also linked to another sales order.")
-    journey_overdue = fields.Boolean(string="Late", readonly=True,
-                                     help="Delivery Date has passed and there is still quantity to deliver.")
-    journey_invoice_state = fields.Selection(INVOICE_STATES, string="Invoiced", readonly=True)
-    journey_updated = fields.Datetime(string="Journey Updated On", readonly=True)
+    journey_qc_age = fields.Integer(string="Umur QC (hari)", readonly=True,
+                                    help="Hari sejak batch tertua yang masih di lokasi QC datang.")
+    journey_qc_warning = fields.Boolean(string="QC > 14 hari", readonly=True,
+                                        help="Ada batch di lokasi QC lebih lama dari batas peringatan.")
+    journey_shared = fields.Boolean(string="Produksi gabungan", readonly=True,
+                                    help="Pembelian / produksi baris ini juga tertaut ke SO lain.")
+    journey_overdue = fields.Boolean(string="Lewat Delivery Date", readonly=True,
+                                     help="Delivery Date sudah lewat dan masih ada sisa kirim.")
+    journey_invoice_state = fields.Selection(INVOICE_STATES, string="Status invoice", readonly=True)
+    journey_updated = fields.Datetime(string="Diperbarui", readonly=True)
+    # Not stored: depends on today, so it is worked out in the search (R-06).
+    journey_booking_expiring = fields.Boolean(
+        string="Booking hampir habis", compute="_compute_journey_booking_expiring",
+        search="_search_journey_booking_expiring")
     # Stored copies of order and product values, only so the list can sort and group by them.
     journey_delivery_date = fields.Datetime(related="order_id.commitment_date", store=True)
     journey_team_id = fields.Many2one(related="order_id.team_id", store=True)
@@ -64,6 +72,33 @@ class SaleOrderLine(models.Model):
         settings = self._journey_settings()
         for line in self:
             line.journey_data = json.dumps(line._journey_build(settings))
+
+    def _compute_journey_booking_expiring(self):
+        expiring = set(self._journey_booking_expiring_ids())
+        for line in self:
+            line.journey_booking_expiring = line.id in expiring
+
+    def _search_journey_booking_expiring(self, operator, value):
+        if operator not in ("=", "!="):
+            raise NotImplementedError()
+        positive = (operator == "=") == bool(value)
+        return [("id", "in" if positive else "not in", self._journey_booking_expiring_ids())]
+
+    @api.model
+    def _journey_booking_expiring_ids(self):
+        """Lines whose active booking ends within the warning days (mst17_sales_booking)."""
+        if "reservation_ids" not in self.env["sale.order"]._fields:
+            return []
+        days = int(self.env["ir.config_parameter"].sudo().get_param(
+            "mst17_sales_journey.booking_warning_days", 3))
+        limit = fields.Date.context_today(self) + timedelta(days=days)
+        reservations = self.env["stock.reservation"].sudo().search(
+            [("booking_status", "=", "booked"), ("date_validity", "<=", limit)])
+        lines = reservations.sale_order_line_id
+        lines |= self.sudo().search([
+            ("order_id.booking_id.state", "=", "booked"), ("order_id.booking_id.expiry_date", "<=", limit),
+            ("order_id.state", "in", ("draft", "sent", "sale")), ("display_type", "=", False)])
+        return lines.ids
 
     # ------------------------------------------------------------------
     # Stored status (cron and the "Update Journey" action)
@@ -352,41 +387,43 @@ class SaleOrderLine(models.Model):
         if reservation:
             return {
                 "key": "booking_fg",
-                "title": "Finished Goods Booking",
+                "title": "Booking barang jadi",
                 "done": True,
-                "info": "%s · %s %s" % (reservation.name, _fmt(reservation.product_uom_qty),
-                                        reservation.product_uom.name),
+                "info": "%s · %s %s · habis %s" % (reservation.name, _fmt(reservation.product_uom_qty),
+                                                   reservation.product_uom.name, _day(reservation.date_validity)),
             }
         booking = order.booking_id
         if booking.state not in ("to_approve", "booked", "closed"):
             return None
         lines = booking.line_ids.filtered(lambda b: b.product_id == self.product_id) or booking.line_ids
-        qty = sum(lines.mapped("product_uom_qty"))
+        unit = lines[:1].product_uom
+        # Lines in another unit of the same kind are converted to the first line's unit before adding.
+        qty = sum(b.product_uom._compute_quantity(b.product_uom_qty, unit) for b in lines
+                  if b.product_uom.category_id == unit.category_id)
         return {
             "key": "booking_rm",
-            "title": "Greige Booking",
+            "title": "Booking greige",
             "done": booking.state != "to_approve",
-            "info": "%s · %s %s" % (booking.name, _fmt(qty), lines[:1].product_uom.name),
+            "info": "%s · %s %s · habis %s" % (booking.name, _fmt(qty), unit.name, _day(booking.expiry_date)),
         }
 
     def _journey_production_step(self, purchase_lines):
         """Production / purchase. Subcontracting stages (e.g. Dyeing) can be
         added here once the subkon model is available."""
+        title = "Produksi / Pengadaan"
         if self.order_id.state != "sale":
             # Before confirmation there is no delivery or purchase yet, so we cannot tell.
-            return {"key": "process", "title": "Production", "done": False, "info": ""}
+            return {"key": "process", "title": title, "done": False, "info": ""}
         if not purchase_lines:
-            return {"key": "process", "title": "Production", "done": True, "skipped": True,
-                    "info": "Not needed"}
+            return {"key": "process", "title": title, "done": True, "skipped": True, "info": "Tidak perlu"}
         open_lines = purchase_lines.filtered(lambda p: p.qty_received < p.product_qty)
         if not open_lines:
-            return {"key": "process", "title": "Production", "done": True, "info": "Done"}
-        planned = min(open_lines.mapped("date_planned"))
+            return {"key": "process", "title": title, "done": True, "info": "Selesai"}
         return {
             "key": "process",
-            "title": "Production",
+            "title": title,
             "done": False,
-            "info": "Expected %s" % fields.Date.to_date(planned).strftime("%d %b"),
+            "info": "Rencana datang %s" % _day(min(open_lines.mapped("date_planned"))),
         }
 
     def _journey_steps(self, purchase_lines, remaining, rack, qc_total, invoice):
@@ -401,7 +438,7 @@ class SaleOrderLine(models.Model):
             "key": "quotation",
             "title": "Quotation",
             "done": order.state in ("sale", "sent"),
-            "info": order.create_date.strftime("%d %b") if order.create_date else "",
+            "info": _day(order.create_date),
         }]
         booking = self._journey_booking_step()
         if booking:
@@ -409,20 +446,20 @@ class SaleOrderLine(models.Model):
         steps += [
             {
                 "key": "confirm",
-                "title": "Sales Order",
+                "title": "SO dikonfirmasi",
                 "done": confirmed,
-                "info": order.date_order.strftime("%d %b") if confirmed else "",
+                "info": _day(order.date_order) if confirmed else "",
             },
             self._journey_production_step(purchase_lines),
             {
                 "key": "arrival",
-                "title": "Reserved" if from_stock else "Receipt & QC",
+                "title": "Dicadangkan" if from_stock else "Datang & QC",
                 "done": confirmed and arrived >= qty and qc_total <= 0,
                 "info": "%s / %s" % (_fmt(arrived), _fmt(qty)),
             },
             {
                 "key": "delivery",
-                "title": "Delivery",
+                "title": "Pengiriman",
                 "done": confirmed and remaining <= 0,
                 "info": "%s / %s" % (_fmt(self.qty_delivered), _fmt(qty)),
             },
@@ -430,9 +467,14 @@ class SaleOrderLine(models.Model):
                 "key": "invoice",
                 "title": "Invoice",
                 "done": invoice["state"] == "full",
-                "info": "%s posted" % invoice["count"] if invoice["count"] else "-",
+                "info": "%s invoice" % invoice["count"] if invoice["count"] else "-",
             },
         ]
+        if order.state == "cancel":
+            steps.append({"key": "cancel", "title": "Dibatalkan", "done": True, "info": ""})
+        else:
+            closed = confirmed and remaining <= 0 and invoice["state"] == "full"
+            steps.append({"key": "closed", "title": "Selesai", "done": closed, "info": ""})
 
         # The first step that is not done is the current one.
         current_found = order.state == "cancel"
@@ -450,5 +492,14 @@ class SaleOrderLine(models.Model):
 
 
 def _fmt(number):
-    """1234.5 -> '1,234.5' (no trailing zeros)."""
-    return ("{:,.2f}".format(number)).rstrip("0").rstrip(".")
+    """1234.5 -> '1.234,5' (Indonesian, no trailing zeros)."""
+    text = ("{:,.2f}".format(number)).rstrip("0").rstrip(".")
+    return text.replace(",", " ").replace(".", ",").replace(" ", ".")
+
+
+def _day(value):
+    """Date or datetime -> '28 Okt'."""
+    if not value:
+        return ""
+    day = fields.Date.to_date(value)
+    return "%s %s" % (day.day, MONTHS[day.month - 1])

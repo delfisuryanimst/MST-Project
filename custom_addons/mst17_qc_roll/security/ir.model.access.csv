@@ -5,3 +5,7 @@ access_mst_qc_alert_inspector,mst.qc.alert inspector,model_mst_qc_alert,group_qc
 access_mst_roll_history_inspector,mst.roll.history inspector,model_mst_roll_history,group_qc_inspector,1,0,0,0
 access_mst_roll_history_stock_user,mst.roll.history stock user,model_mst_roll_history,stock.group_stock_user,1,0,0,0
 access_mst_qc_load_rolls_inspector,mst.qc.load.rolls inspector,model_mst_qc_load_rolls,group_qc_inspector,1,1,1,1
+access_mst_qc_lot_warna_inspector,mst.qc.lot.warna inspector,model_mst_qc_lot_warna,group_qc_inspector,1,1,1,1
+access_mst_qc_difference_report_inspector,mst.qc.difference.report inspector,model_mst_qc_difference_report,group_qc_inspector,1,0,0,0
+access_mst_qc_difference_report_account_readonly,mst.qc.difference.report finance read,model_mst_qc_difference_report,account.group_account_readonly,1,0,0,0
+access_mst_qc_difference_report_account_invoice,mst.qc.difference.report finance invoice,model_mst_qc_difference_report,account.group_account_invoice,1,0,0,0

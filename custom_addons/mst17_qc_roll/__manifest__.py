@@ -1,6 +1,6 @@
 {
     "name": "QC Roll",
-    "version": "17.0.1.4.0",
+    "version": "17.0.1.5.0",
     "summary": "QC per roll: one Validate creates the Scrap / Simplified MO, the lot name never changes",
     "description": """
 QC - ID Roll
@@ -15,8 +15,14 @@ The old Quality Control flow (Quality Alert > Execute) is not changed: both menu
   makes the Simplified MO (qty correction, split, product change A to A, downgrade; same lot name)
   and the Scrap, all done, and an automatic read only QC Roll Alert.
 
-Not built yet: mass Lot Warna, label reprint flags, Carry / Tolerance valuation, QC difference report,
-cancel result, new names for old-format lots.
+* Mass Lot Warna: one Lot Warna for many rolls by scan or typed ID Roll (also callable by MST Mobile).
+* Label reprint flags: a lot remembers what its last label showed; a transfer lists only the rolls
+  whose qty, Lot Warna or product changed, and new pieces.
+* Qty correction value rule decided by Finance (company): Carry (value stays) or Tolerance.
+* Cancel QC Result while the roll is still in the QC location (reverses the Simplified MO and Scrap).
+* QC Qty Difference report per vendor / product / month (Finance can read it).
+
+Not built yet: new names for old-format lots.
 """,
     "category": "Inventory/Quality",
     "author": "Delf",
@@ -26,11 +32,13 @@ cancel result, new names for old-format lots.
         "security/mst_qc_roll_security.xml",
         "security/ir.model.access.csv",
         "data/mst_qc_roll_sequence.xml",
+        "wizard/mst_qc_lot_warna_views.xml",
         "views/mst_qc_inspection_views.xml",
         "views/mst_qc_alert_views.xml",
         "views/mst_roll_history_views.xml",
         "views/stock_lot_views.xml",
         "views/res_company_views.xml",
+        "views/mst_qc_difference_report_views.xml",
         "wizard/mst_qc_load_rolls_views.xml",
         "views/mst_qc_roll_menus.xml",
     ],

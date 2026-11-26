@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Inventory > Reporting > Stock: Blanket PO (agreed, no PO yet) comes before Incoming (PO with WH/IN). -->
+    <record id="view_stock_report_tree_blanket_incoming" model="ir.ui.view">
+        <field name="name">product.product.stock.report.tree.blanket.po</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="stock.product_product_stock_tree"/>
+        <field name="arch" type="xml">
+            <field name="incoming_qty" position="before">
+                <field name="blanket_po_qty" optional="show" sum="Total Blanket PO"/>
+            </field>
+        </field>
+    </record>
+</odoo>

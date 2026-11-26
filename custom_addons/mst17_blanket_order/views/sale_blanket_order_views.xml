@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_blanket_order_form" model="ir.ui.view">
+        <field name="name">sale.blanket.order.form.mst</field>
+        <field name="model">sale.blanket.order</field>
+        <field name="inherit_id" ref="sale_blanket_order.view_blanket_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='group_left']/field[@name='partner_id']" position="attributes">
+                <attribute name="domain">[('customer_rank', '>', 0), ('company_id', 'in', (False, company_id))]</attribute>
+            </xpath>
+            <field name="tag_ids" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </field>
+            <button name="set_to_draft" position="before">
+                <field name="can_book_stock" invisible="1"/>
+                <button name="action_book_stock" string="Book Stock" type="object" invisible="not can_book_stock"/>
+            </button>
+            <div name="button_box" position="inside">
+                <button name="action_view_bookings" type="object" class="oe_stat_button" icon="fa-lock"
+                        invisible="booking_count == 0">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value"><field name="booking_count"/></span>
+                        <span class="o_stat_text">Booking</span>
+                    </div>
+                </button>
+            </div>
+        </field>
+    </record>
+</odoo>

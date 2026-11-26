@@ -32,6 +32,7 @@ class MstQcAlert(models.Model):
     qty_down = fields.Float(digits=(16, 2), readonly=True)
     qty_scrap = fields.Float(digits=(16, 2), readonly=True)
     qty_diff = fields.Float(string="Qty Difference", digits=(16, 2), readonly=True)
+    defect_points = fields.Float(readonly=True, help="Defect points of the Quality Check when validated.")
     reason = fields.Text(readonly=True)
     conversion_ids = fields.Many2many(
         "qc.conversion", "mst_qc_alert_conversion_rel", "alert_id", "conversion_id",

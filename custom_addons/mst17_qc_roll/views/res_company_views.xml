@@ -11,6 +11,7 @@
                         <field name="mst_roll_id_start"/>
                         <field name="mst_qc_location_id" options="{'no_create': True}"/>
                         <field name="mst_qc_qty_tolerance"/>
+                        <field name="mst_qty_adjust_valuation"/>
                     </group>
                 </page>
             </xpath>

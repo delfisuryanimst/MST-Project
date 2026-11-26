@@ -8,7 +8,7 @@ class SaleOrder(models.Model):
     booking_id = fields.Many2one(
         "mst.sale.booking", string="Booking Reference", copy=False, tracking=True,
         domain="[('state', '=', 'booked'), ('partner_id', '=', partner_id), ('company_id', '=', company_id)]")
-    reservation_ids = fields.One2many("mst.stock.reservation", "sale_order_id", string="Stock Reservations")
+    reservation_ids = fields.One2many("stock.reservation", "sale_order_id", string="Stock Reservations")
     booking_count = fields.Integer(string="Number of Bookings", compute="_compute_booking_count")
     can_book_stock = fields.Boolean(compute="_compute_booking_count")
 
@@ -27,19 +27,22 @@ class SaleOrder(models.Model):
         lines = self._lines_to_book()
         if not lines:
             raise UserError(_("All stockable products of this quotation are already booked."))
-        self.env["mst.stock.reservation"].create([{
+        return self.env["stock.reservation"].create([{
             "sale_order_line_id": line.id,
             "product_id": line.product_id.id,
-            "product_uom_qty": line.product_uom_qty,
+            "product_uom_qty": self._book_qty(line),
             "product_uom": line.product_uom.id,
         } for line in lines])._hold_stock()
+
+    def _book_qty(self, line):
+        return line.product_uom_qty
 
     def action_view_bookings(self):
         self.ensure_one()
         return {
             "type": "ir.actions.act_window",
             "name": _("Stock Reservations"),
-            "res_model": "mst.stock.reservation",
+            "res_model": "stock.reservation",
             "view_mode": "tree,form",
             "domain": [("sale_order_id", "=", self.id)],
             "context": {"create": False},
@@ -55,3 +58,13 @@ class SaleOrder(models.Model):
     def _action_cancel(self):
         self.reservation_ids.filtered(lambda r: r.booking_status == "booked")._release_all()
         return super()._action_cancel()
+
+
+class SaleOrderLine(models.Model):
+    _inherit = "sale.order.line"
+
+    def unlink(self):
+        # Free the held stock first: the reservation is deleted with the line, its move would stay reserved.
+        self.env["stock.reservation"].sudo().search(
+            [("sale_order_line_id", "in", self.ids), ("booking_status", "=", "booked")])._release_all()
+        return super().unlink()

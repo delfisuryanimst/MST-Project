@@ -62,6 +62,7 @@ class TestOrderCalculator(TransactionCase):
                          {"n": 11, "p25": 4.5, "p50": 8, "p90": 20})
         self.assertEqual(_fmt(58739.1), "58.739,1")
         self.assertEqual(_fmt(849.0), "849")
+        self.assertEqual(_fmt(8815.62), "8.815,62")  # 2 decimals like MST Mobile
 
     def test_stock_from_qc(self):
         """Rack 849, QC 10.956, one late SO of 1: free now 848, complete when QC is done (1 / 4 / 21 days)."""
@@ -124,6 +125,30 @@ class TestOrderCalculator(TransactionCase):
             Quant._update_available_quantity(self.product, location, qty)
         data = self.engine._product_data(self.product)
         self.assertEqual((data["rack"], data["qc"]), (100, 60))
+
+    def test_booking_in_other_orders(self):
+        """R-02 / R-05: a Book Stock hold counts as outgoing, shown as "Booking" with the salesperson."""
+        if "stock.reservation" not in self.env:
+            self.skipTest("mst17_sales_booking is not installed")
+        self.env["stock.quant"]._update_available_quantity(self.product, self.wh.lot_stock_id, 100)
+        order = self.env["sale.order"].create({
+            "partner_id": self.env["res.partner"].create({"name": "Calc Booking"}).id, "user_id": self.sales.id,
+            "order_line": [Command.create({"product_id": self.product.id, "product_uom_qty": 40})]})
+        order.action_book_stock()
+        data = self.engine._product_data(self.product)
+        self.assertIn({"kind": "Booking", "sales": "Calc Sales", "qty": 40},
+                      [{k: x[k] for k in ("kind", "sales", "qty")} for x in data["demand"]])
+        # As MST Mobile: rack first, then the booking (today) with its number, salesperson and validity.
+        order.commitment_date = fields.Datetime.now() + timedelta(days=20)
+        data = self.engine._product_data(self.product)
+        booking = order.reservation_ids
+        values = self.engine._stock_values(data, HIST, 10, None, {})
+        labels = [row["label"] for row in values["sequence"]]
+        self.assertEqual(labels[0], "Siap di rak sekarang")
+        self.assertTrue(labels[1].startswith("Booking %s · Calc Sales berlaku s/d" % booking.name))
+        self.assertEqual(values["sequence"][1]["date"], "Hari ini")
+        self.assertIn("Sisa bebas setelah order Anda", values["alerts"][0][2])
+        self.assertTrue(any(tip.startswith("Ada booking Calc Sales") for tip in values["tips"]))
 
     def test_sales_user_and_own_form(self):
         """T-07 and R-01: a sales user can calculate; each user has one form and sees only their own."""

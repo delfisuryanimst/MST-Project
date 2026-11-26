@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_restore_delivery" model="ir.ui.view">
+        <field name="name">sale.order.form.restore.delivery</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <header position="inside">
+                <button name="action_restore_delivery" string="Pulihkan Kiriman" type="object"
+                        groups="mst17_delivery_request.group_delivery_request" invisible="state != 'sale'"
+                        confirm="Qty yang DO-nya terlanjur di-Cancel dibuatkan DO lagi (Belum diperintah). Lanjutkan?"/>
+            </header>
+        </field>
+    </record>
+</odoo>

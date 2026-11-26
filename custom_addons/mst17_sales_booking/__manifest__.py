@@ -1,6 +1,6 @@
 {
     "name": "MST Sales Booking",
-    "version": "17.0.1.2.0",
+    "version": "17.0.1.6.1",
     "summary": "Hold stock for a customer while the sale is still being negotiated",
     "description": """
 Sales Booking
@@ -14,6 +14,13 @@ Two kinds of booking, like the live system:
 * Booking Form (RM/ greige): a document with approval
   (Draft > To Approve > Booked > Closed), linked to an order through "Booking Reference".
   Menus Sales > Orders > Booking Form and Booking Form Line.
+
+Like live, a booking larger than the free stock is still made: what is free is held at once
+(Held Qty), the rest waits and is taken when the goods come in; a warning shows what is not held yet.
+
+The booking model is named stock.reservation like live. Inventory > Reporting > Stock has a Booked column
+(reservation_count, hidden by default, like live): the qty of all
+open bookings of the product.
 
 A daily job releases bookings past their validity date.
 """,
@@ -29,6 +36,7 @@ A daily job releases bookings past their validity date.
         "views/stock_reservation_views.xml",
         "views/sale_booking_views.xml",
         "views/sale_order_views.xml",
+        "views/product_views.xml",
     ],
     "installable": True,
 }

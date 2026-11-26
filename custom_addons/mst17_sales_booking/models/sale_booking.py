@@ -76,15 +76,14 @@ class SaleBooking(models.Model):
         if any(not booking.line_ids for booking in self):
             raise UserError(_("Add at least one product to book."))
         if self.env.user.has_group("sales_team.group_sale_manager"):
-            self._book()
-        else:
-            self.write({"state": "to_approve"})
+            return self._book()
+        self.write({"state": "to_approve"})
 
     def action_approve(self):
         self._check_state("to_approve")
         if not self.env.user.has_group("sales_team.group_sale_manager"):
             raise UserError(_("Only a Sales Manager can approve a booking."))
-        self._book()
+        return self._book()
 
     def action_reject(self):
         self._check_state("to_approve")
@@ -112,13 +111,14 @@ class SaleBooking(models.Model):
 
     def action_view_sales(self):
         action = self.env["ir.actions.act_window"]._for_xml_id("sale.action_orders")
-        action["domain"] = [("booking_id", "in", self.ids)]
+        # action["domain"] = [("booking_id", "in", self.ids)]
         action["context"] = {"create": False}
         return action
 
     def _book(self):
-        self.line_ids._hold_stock()
+        warning = self.line_ids._hold_stock()
         self.write({"state": "booked", "booking_approval_date": fields.Datetime.now()})
+        return warning
 
     def _utilize(self, sale_lines):
         """Use the booked quantity for the given order lines, product by product."""

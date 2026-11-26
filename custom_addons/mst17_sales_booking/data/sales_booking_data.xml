@@ -11,7 +11,7 @@
 
         <record id="seq_stock_reservation" model="ir.sequence">
             <field name="name">Stock Reservation</field>
-            <field name="code">mst.stock.reservation</field>
+            <field name="code">stock.reservation</field>
             <field name="prefix">BOOK/%(year)s/</field>
             <field name="padding">4</field>
             <field name="company_id" eval="False"/>
@@ -41,7 +41,7 @@
     </record>
     <record id="cron_release_expired_reservations" model="ir.cron">
         <field name="name">Stock Reservation: release expired reservations</field>
-        <field name="model_id" ref="model_mst_stock_reservation"/>
+        <field name="model_id" ref="model_stock_reservation"/>
         <field name="state">code</field>
         <field name="code">model._cron_release_expired()</field>
         <field name="interval_number">1</field>

@@ -13,6 +13,7 @@
                     <button name="action_validate_qcp" type="object" string="Validate whole QCP"
                             groups="mst17_qc_roll.group_qc_koordinator"/>
                     <button name="action_refresh_from_check" type="object" string="Refresh from QC Check"/>
+                    <button name="%(action_mst_qc_lot_warna)d" type="action" string="Mass Lot Warna"/>
                 </header>
                 <field name="result_state" column_invisible="1"/>
                 <field name="picking_id" optional="show"/>
@@ -68,6 +69,9 @@
                     <field name="result_type_done" invisible="1"/>
                     <button name="action_inspect_pieces" type="object" string="Inspect Pieces"
                             invisible="result_state != 'validated' or result_type_done != 'split'"/>
+                    <button name="action_cancel_result" type="object" string="Cancel QC Result"
+                            invisible="result_state != 'validated'" groups="mst17_qc_roll.group_qc_koordinator"
+                            confirm="Reverse the Simplified MOs and Scraps of this roll and set it back to draft?"/>
                     <field name="result_state" widget="statusbar"/>
                 </header>
                 <sheet>

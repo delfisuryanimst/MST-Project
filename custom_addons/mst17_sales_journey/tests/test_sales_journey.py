@@ -46,7 +46,7 @@ class TestSalesJourney(TransactionCase):
         picking = order.picking_ids.filtered(lambda p: p.state not in ("done", "cancel"))
         picking.move_ids.quantity = qty
         picking.move_ids.picked = True
-        picking._action_done()  # a backorder is made for the rest
+        picking.with_context(skip_short_stock_check=True)._action_done()  # a backorder is made for the rest
 
     # ------------------------------------------------------------ rules
     def test_conclusion(self):
@@ -62,7 +62,8 @@ class TestSalesJourney(TransactionCase):
         self.assertEqual((data["stage"], data["conclusion"]), ("quotation", False))
         self.assertEqual([s["status"] for s in data["steps"]][:2], ["current", "todo"])
         quotation._action_cancel()
-        self.assertEqual(self._journey(quotation)["stage"], "cancel")
+        data = self._journey(quotation)
+        self.assertEqual((data["stage"], data["steps"][-1]["title"]), ("cancel", "Dibatalkan"))
 
     def test_from_stock_ready_short_partial_done(self):
         """Sold from stock: reserved = on rack; then partly delivered, delivered, invoiced."""
@@ -71,7 +72,7 @@ class TestSalesJourney(TransactionCase):
         data = self._journey(ready)
         self.assertEqual((data["stage"], data["conclusion"], data["rack"]), ("ready", "ready", 300))
         self.assertTrue(data["from_stock"])
-        self.assertEqual(next(s for s in data["steps"] if s["key"] == "arrival")["title"], "Reserved")
+        self.assertEqual(next(s for s in data["steps"] if s["key"] == "arrival")["title"], "Dicadangkan")
 
         short = self._order(self.stock_product, 400)  # only 200 left to reserve
         data = self._journey(short)
@@ -84,6 +85,7 @@ class TestSalesJourney(TransactionCase):
         ready._create_invoices().action_post()
         data = self._journey(ready)
         self.assertEqual((data["stage"], data["invoice"]["state"], data["invoice"]["count"]), ("done", "full", 1))
+        self.assertEqual((data["steps"][-1]["key"], data["steps"][-1]["status"]), ("closed", "done"))
 
     def test_overdue(self):
         order = self._order(self.stock_product, 50, commitment=fields.Datetime.now() - timedelta(days=2))
@@ -97,7 +99,7 @@ class TestSalesJourney(TransactionCase):
         purchase_line.order_id.button_confirm()
         data = self._journey(order)
         self.assertEqual((data["stage"], data["conclusion"], data["short_qty"]), ("production", "short", 300))
-        self.assertTrue(data["steps"][2]["info"].startswith("Expected"))
+        self.assertTrue(data["steps"][2]["info"].startswith("Rencana datang"))
 
         receipt = purchase_line.order_id.picking_ids
         receipt.move_ids.move_line_ids.write({"lot_name": "J-ROLL-1", "quantity": 300})
@@ -140,6 +142,27 @@ class TestSalesJourney(TransactionCase):
 
     def test_tab_for_sales_user(self):
         """The Journey tab is built for a sales user without purchase or stock rights."""
-        order = self._order(self.mto_product, 80, user=self.sales)
+        order = self._order(self.mto_product, 3000, user=self.sales)
         html = order.with_user(self.sales).journey_html
         self.assertIn("Journey MTO", html)
+        self.assertIn("Barang belum lengkap, kurang 3.000", html)
+
+    def test_booking_expiring(self):
+        """R-06: filter "Booking hampir habis" = an active booking ending within the warning days."""
+        if "reservation_ids" not in self.env["sale.order"]._fields:
+            self.skipTest("mst17_sales_booking is not installed")
+        self.env["stock.quant"]._update_available_quantity(self.stock_product, self.wh.lot_stock_id, 100)
+        soon = self._order(self.stock_product, 10, confirm=False)
+        later = self._order(self.stock_product, 10, confirm=False)
+        Reservation = self.env["stock.reservation"]
+        today = fields.Date.context_today(self.Line)
+        Reservation.create({"sale_order_line_id": soon.order_line.id, "product_id": self.stock_product.id,
+                            "product_uom_qty": 10,
+                            "date_validity": today + timedelta(days=2)})
+        Reservation.create({"sale_order_line_id": later.order_line.id, "product_id": self.stock_product.id,
+                            "product_uom_qty": 10,
+                            "date_validity": today + timedelta(days=20)})
+        found = self.Line.search([("journey_booking_expiring", "=", True)])
+        self.assertIn(soon.order_line, found)
+        self.assertNotIn(later.order_line, found)
+        self.assertTrue(soon.order_line.journey_booking_expiring)

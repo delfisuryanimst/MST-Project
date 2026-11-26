@@ -3,7 +3,7 @@
     <!-- One card per product line. Rendered on the server into sale.order.journey_html. -->
     <template id="journey_cards">
         <div class="o_mst_journey">
-            <div t-if="not cards" class="text-muted">No product lines yet.</div>
+            <div t-if="not cards" class="text-muted">Belum ada baris produk.</div>
             <div t-foreach="cards" t-as="card" class="o_mst_journey_card">
                 <div class="o_mst_journey_head">
                     <div class="o_mst_journey_title">

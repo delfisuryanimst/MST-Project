@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_form_delivery_request" model="ir.ui.view">
+        <field name="name">stock.picking.form.delivery.request</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <header position="inside">
+                <button name="action_open_order" string="Perintah Kirim" type="object" class="btn-primary"
+                        groups="mst17_delivery_request.group_delivery_request"
+                        invisible="not is_sale_delivery or delivery_state == 'ordered' or state in ('draft', 'done', 'cancel')"/>
+                <button name="action_open_change_date" string="Ubah Tanggal Kirim" type="object"
+                        groups="mst17_delivery_request.group_delivery_request"
+                        invisible="delivery_state != 'ordered' or state in ('done', 'cancel')"/>
+                <button name="action_restore_all" string="Pulihkan All" type="object"
+                        groups="mst17_delivery_request.group_delivery_request"
+                        confirm="Semua baris dikembalikan ke DO awal (Belum diperintah) dan dokumen Perintah Kirim ini dibatalkan. Lanjutkan?"
+                        invisible="delivery_state != 'ordered' or state in ('done', 'cancel')"/>            </header>
+            <xpath expr="//sheet/div[@name='button_box']" position="after">
+                <field name="short_stock" invisible="1"/>
+                <widget name="web_ribbon" title="Kurang Stok" bg_color="text-bg-warning" invisible="not short_stock"/>
+            </xpath>
+            <field name="origin" position="after">
+                <field name="sale_id" invisible="1"/>
+                <field name="is_sale_delivery" invisible="1"/>
+                <field name="can_request" invisible="1"/>
+                <field name="delivery_state" widget="badge" invisible="not is_sale_delivery"
+                       decoration-success="delivery_state == 'ordered'" decoration-muted="delivery_state == 'waiting'"
+                       decoration-danger="delivery_state == 'cancel'"/>
+                <field name="request_date" invisible="not request_date"/>
+                <field name="date_change_count" invisible="not date_change_count"/>
+                <field name="date_change_reason" invisible="not date_change_reason"/>
+                <field name="request_note" invisible="not request_note"/>
+            </field>
+            <field name="move_ids_without_package" position="attributes">
+                <attribute name="options">{'create': [('is_sale_delivery', '=', False)]}</attribute>
+            </field>
+            <xpath expr="//field[@name='move_ids_without_package']/tree/field[@name='product_uom_qty']" position="after">
+                <button name="action_return_line" type="object" icon="fa-undo" title="Kembalikan ke DO Belum diperintah"
+                        groups="mst17_delivery_request.group_delivery_request"
+                        confirm="Baris ini dikembalikan ke DO sisa (Belum diperintah). Lanjutkan?"
+                        invisible="parent.delivery_state != 'ordered' or state in ('done', 'cancel')"/>
+                <field name="request_qty" optional="show" groups="mst17_delivery_request.group_delivery_request"
+                       column_invisible="not parent.is_sale_delivery"
+                       readonly="parent.delivery_state == 'ordered' or parent.state in ('done', 'cancel')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="vpicktree_delivery_request" model="ir.ui.view">
+        <field name="name">stock.picking.tree.delivery.request</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.vpicktree"/>
+        <field name="arch" type="xml">
+            <field name="scheduled_date" position="before">
+                <field name="delivery_state" optional="show" widget="badge"
+                       decoration-success="delivery_state == 'ordered'" decoration-muted="delivery_state == 'waiting'"
+                       decoration-danger="delivery_state == 'cancel'"/>
+                <field name="request_date" optional="show"/>
+                <field name="short_stock" optional="hide"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_picking_search_delivery_request" model="ir.ui.view">
+        <field name="name">stock.picking.search.delivery.request</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_internal_search"/>
+        <field name="arch" type="xml">
+            <filter name="backorder" position="after">
+                <separator/>
+                <filter name="delivery_ordered" string="Perintah Kirim"
+                        help="DO yang sudah diperintah dan boleh disiapkan gudang"
+                        domain="[('delivery_state', '=', 'ordered'), ('state', 'not in', ('done', 'cancel'))]"/>
+                <filter name="delivery_today" string="Kirim hari ini"
+                        domain="[('delivery_state', '=', 'ordered'), ('state', 'not in', ('done', 'cancel')), ('request_date', '=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="delivery_tomorrow" string="Kirim besok"
+                        domain="[('delivery_state', '=', 'ordered'), ('state', 'not in', ('done', 'cancel')), ('request_date', '=', (context_today() + relativedelta(days=1)).strftime('%Y-%m-%d'))]"/>
+                <filter name="delivery_waiting" string="Belum diperintah"
+                        domain="[('delivery_state', '=', 'waiting'), ('state', 'not in', ('done', 'cancel'))]"/>
+                <filter name="short_stock" string="Kurang Stok"
+                        domain="[('state', 'not in', ('done', 'cancel')), ('short_stock', '=', True)]"/>
+            </filter>
+            <xpath expr="//group" position="inside">
+                <filter name="group_request_date" string="Tanggal Kirim" context="{'group_by': 'request_date'}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

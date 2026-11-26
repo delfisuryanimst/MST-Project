@@ -1,7 +1,7 @@
 from odoo import fields, models
 from odoo.tools.misc import format_amount
 
-from .sale_order_line import JOURNEY_CONCLUSIONS, JOURNEY_STAGES, _fmt
+from .sale_order_line import JOURNEY_CONCLUSIONS, JOURNEY_STAGES, _day, _fmt
 
 CONCLUSION_COLORS = {"ready": "ok", "waiting_qc": "warn", "short": "bad"}
 
@@ -30,9 +30,9 @@ class SaleOrder(models.Model):
         open_line = data["order_state"] == "sale" and data["remaining"] > 0
 
         if data["shared"]:
-            badge = {"text": "Shared Production", "color": "info"}
+            badge = {"text": "Produksi gabungan", "color": "info"}
         elif data["conclusion"] == "short":
-            badge = {"text": "Incomplete, missing %s %s" % (_fmt(data["short_qty"]), uom), "color": "bad"}
+            badge = {"text": "Barang belum lengkap, kurang %s %s" % (_fmt(data["short_qty"]), uom), "color": "bad"}
         elif data["conclusion"]:
             badge = {"text": dict(JOURNEY_CONCLUSIONS)[data["conclusion"]],
                      "color": CONCLUSION_COLORS[data["conclusion"]]}
@@ -42,29 +42,28 @@ class SaleOrder(models.Model):
         facts, notes = [], []
         # Shared production: the stock numbers are for several orders, so they are not shown.
         if open_line and not data["shared"]:
-            facts.append({"label": "Ready on Rack", 
-                          "value": "%s %s" % (_fmt(data["rack"]), uom)})
+            facts.append({"label": "Siap kirim di rak", "value": "%s %s" % (_fmt(data["rack"]), uom)})
             # Sold from stock: no QC batch is tracked for the line, so the QC box is left out.
             qc_batches = [] if data["from_stock"] else (data["qc_batches"] or [None])
             for batch in qc_batches:
                 if batch is None:
-                    facts.append({"label": "In %s" % data["qc_location_name"], "value": "0 %s" % uom})
+                    facts.append({"label": "Di %s" % data["qc_location_name"], "value": "0 %s" % uom})
                     continue
-                arrived = fields.Date.to_date(batch["date"]).strftime("%d %b")
+                arrived = _day(batch["date"])
                 facts.append({
-                    "label": "In %s (arrived %s)" % (data["qc_location_name"], arrived),
-                    "value": "%s %s · %s days" % (_fmt(batch["qty"]), uom, batch["age"]),
+                    "label": "Di %s (datang %s)" % (data["qc_location_name"], arrived),
+                    "value": "%s %s · %s hari" % (_fmt(batch["qty"]), uom, batch["age"]),
                     "warning": batch["warning"],
                 })
                 if batch["warning"]:
                     notes.append({
                         "icon": "fa-exclamation-triangle",
                         "color": "danger",
-                        "text": "Waiting inspection for more than %s days (arrived %s), "
-                                "confirm the schedule with PPIC." % (data["qc_warning_days"], arrived),
+                        "text": "Sudah lebih dari %s hari menunggu inspect (datang %s), "
+                                "konfirmasi jadwal ke PPIC." % (data["qc_warning_days"], arrived),
                     })
             facts.append({
-                "label": "Not Available" if data["from_stock"] else "Not Arrived",
+                "label": "Belum tersedia" if data["from_stock"] else "Belum datang",
                 "value": "%s %s" % (_fmt(data["not_arrived"]), uom),
             })
 
@@ -73,20 +72,20 @@ class SaleOrder(models.Model):
             facts.append({
                 "label": "Invoice",
                 "value": format_amount(self.env, invoice["total"], currency),
-                "sub": "due %s" % format_amount(self.env, invoice["residual"], currency),
+                "sub": "sisa tagihan %s" % format_amount(self.env, invoice["residual"], currency),
             })
 
         if data["shared"]:
             notes.append({
                 "icon": "fa-info-circle",
                 "color": "info",
-                "text": "The quantity is the total of a shared production, also for %s; "
-                        "please confirm with PPIC." % " & ".join(data["shared_orders"]),
+                "text": "Qty di atas adalah total produksi gabungan (juga untuk %s); "
+                        "silakan konfirmasi ke PPIC." % " & ".join(data["shared_orders"]),
             })
 
         return {
             "product": data["product"],
-            "subtitle": "%s %s · delivered %s · remaining %s" % (
+            "subtitle": "%s %s · dikirim %s · sisa %s" % (
                 _fmt(data["qty"]), uom, _fmt(data["delivered"]), _fmt(data["remaining"])),
             "badge": badge,
             "steps": data["steps"],

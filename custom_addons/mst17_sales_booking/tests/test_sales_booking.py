@@ -47,9 +47,18 @@ class TestSalesBooking(TransactionCase):
         other.action_confirm()
         self.assertEqual(other.picking_ids.move_ids.quantity, 70)
 
-    def test_not_enough_stock(self):
-        with self.assertRaises(UserError):
-            self._order(150).action_book_stock()
+    def test_not_enough_stock_waits_like_live(self):
+        order = self._order(150)
+        warning = order.action_book_stock()
+        reservation = order.reservation_ids
+        self.assertEqual(warning["params"]["type"], "warning")
+        self.assertEqual((reservation.booking_status, reservation.held_qty), ("booked", 100))
+        self.assertEqual(self._free(), 0)
+        # Incoming goods go to the waiting booking first.
+        self.env["stock.quant"]._update_available_quantity(self.product, self.wh.lot_stock_id, 80)
+        reservation.move_id._action_assign()
+        self.assertEqual(reservation.held_qty, 150)
+        self.assertFalse(self._order(10).action_book_stock())  # fully held: no warning
 
     def test_partial_release_then_full(self):
         order = self._order(30)
@@ -93,9 +102,36 @@ class TestSalesBooking(TransactionCase):
         expired = self._order(20)
         expired.action_book_stock()
         expired.reservation_ids.date_validity = fields.Date.today() - timedelta(days=1)
-        self.env["mst.stock.reservation"]._cron_release_expired()
+        self.env["stock.reservation"]._cron_release_expired()
         self.assertEqual(expired.reservation_ids.booking_status, "released")
         self.assertEqual(self._free(), 100)
+
+    def _booked(self):
+        self.product.invalidate_recordset(["reservation_count"])
+        return self.product.reservation_count
+
+    def test_stock_report_booked_column(self):
+        """The Booked column counts the open bookings' qty, also what waits for goods, and drops when freed."""
+        self.assertEqual(self._booked(), 0)
+        order = self._order(30)
+        order.action_book_stock()
+        self.assertEqual(self._booked(), 30)
+        order.reservation_ids._release(10)
+        self.assertEqual(self._booked(), 20)
+        short = self._order(150)
+        short.action_book_stock()  # only 80 free: 80 held, the whole 150 still counts as booked
+        self.assertEqual(self._booked(), 170)
+        short.action_confirm()  # Done: the hold is cancelled, the delivery takes over
+        self.assertEqual(self._booked(), 20)
+        order._action_cancel()
+        self.assertEqual(self._booked(), 0)
+
+    def test_stock_report_booked_includes_booking_form(self):
+        booking = self._booking(25)
+        booking.action_confirm()
+        self.assertEqual(self._booked(), 25)
+        booking.action_release()
+        self.assertEqual(self._booked(), 0)
 
     # ------------------------------------------------------------ Booking Form
     def _booking(self, qty, user=None):
@@ -152,6 +188,43 @@ class TestSalesBooking(TransactionCase):
         self.assertEqual(booking.state, "closed")
         self.assertEqual(self._free(), 100)
 
+    def test_journey_greige_booking_adds_units(self):
+        """Booking Form lines of one product in two units of the same kind are added in the first unit."""
+        yd = self.env["uom.uom"].search([("name", "=", "yd")], limit=1)
+        m = self.env["uom.uom"].search([("name", "=", "m")], limit=1)
+        if not (yd and m) or not hasattr(self.env["sale.order.line"], "_journey_booking_step"):
+            self.skipTest("needs the units m and yd and mst17_sales_journey")
+        product = self.env["product.product"].create({
+            "name": "Greige Fabric", "type": "product", "uom_id": yd.id, "uom_po_id": yd.id})
+        self.env["stock.quant"]._update_available_quantity(product, self.wh.lot_stock_id, 300.0)
+        booking = self.env["mst.sale.booking"].create({
+            "partner_id": self.partner.id, "warehouse_id": self.wh.id,
+            "line_ids": [Command.create({"product_id": product.id, "product_uom_qty": 10, "product_uom": m.id}),
+                         Command.create({"product_id": product.id, "product_uom_qty": 10, "product_uom": yd.id})]})
+        booking.action_confirm()
+        order = self.env["sale.order"].create({
+            "partner_id": self.partner.id, "booking_id": booking.id,
+            "order_line": [Command.create({"product_id": product.id, "product_uom_qty": 5, "product_uom": yd.id})]})
+        info = order.order_line._journey_booking_step()["info"]
+        self.assertRegex(info, r"19,1[45] m")  # 10 m + 10 yd (9,14 m), rounded to 0,01 by the conversion
+
+    def test_held_qty_ignores_one_rounding_unit(self):
+        """A conversion can reserve 99,99 m for a booking of 100 m: that counts as fully held."""
+        yd = self.env["uom.uom"].search([("name", "=", "yd")], limit=1)
+        m = self.env["uom.uom"].search([("name", "=", "m")], limit=1)
+        if not (yd and m):
+            self.skipTest("needs the units m and yd")
+        product = self.env["product.product"].create({
+            "name": "Held Fabric", "type": "product", "uom_id": yd.id, "uom_po_id": yd.id})
+        self.env["stock.quant"]._update_available_quantity(product, self.wh.lot_stock_id, 300.0)
+        order = self.env["sale.order"].create({
+            "partner_id": self.partner.id,
+            "order_line": [Command.create({"product_id": product.id, "product_uom_qty": 100.0,
+                                           "product_uom": m.id})]})
+        self.assertFalse(order.action_book_stock())
+        reservation = order.reservation_ids
+        self.assertEqual(reservation.held_qty, reservation.remaining_qty)
+
     # ------------------------------------------------------------ Sales Journey
     def test_journey_shows_booking(self):
         Line = self.env["sale.order.line"]
@@ -161,7 +234,7 @@ class TestSalesBooking(TransactionCase):
         self.assertIsNone(order.order_line._journey_booking_step())
         order.action_book_stock()
         step = order.order_line._journey_booking_step()
-        self.assertEqual((step["key"], step["title"]), ("booking_fg", "Finished Goods Booking"))
+        self.assertEqual((step["key"], step["title"]), ("booking_fg", "Booking barang jadi"))
         self.assertIn(order.reservation_ids.name, step["info"])
         keys = [s["key"] for s in order.order_line._journey_steps(
             self.env["purchase.order.line"], 30, 0, 0, order.order_line._journey_invoice())]
@@ -171,4 +244,4 @@ class TestSalesBooking(TransactionCase):
         greige.action_confirm()
         with_form = self._order(5, booking=greige)
         step = with_form.order_line._journey_booking_step()
-        self.assertEqual((step["key"], step["title"]), ("booking_rm", "Greige Booking"))
+        self.assertEqual((step["key"], step["title"]), ("booking_rm", "Booking greige"))

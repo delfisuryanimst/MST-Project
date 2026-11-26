@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="stock_reservation_tree" model="ir.ui.view">
-        <field name="name">mst.stock.reservation.tree</field>
-        <field name="model">mst.stock.reservation</field>
+        <field name="name">stock.reservation.tree</field>
+        <field name="model">stock.reservation</field>
         <field name="arch" type="xml">
             <tree create="0" decoration-muted="booking_status != 'booked'">
                 <field name="name"/>
+                <field name="description"/>
                 <field name="product_id"/>
                 <field name="product_uom_qty" string="Reserved Qty" sum="Total"/>
+                <field name="held_qty" sum="Total" optional="show"/>
                 <field name="product_uom" groups="uom.group_uom"/>
                 <field name="company_id" groups="base.group_multi_company" optional="show"/>
                 <field name="location_id"/>
@@ -23,8 +25,8 @@
     </record>
 
     <record id="stock_reservation_form" model="ir.ui.view">
-        <field name="name">mst.stock.reservation.form</field>
-        <field name="model">mst.stock.reservation</field>
+        <field name="name">stock.reservation.form</field>
+        <field name="model">stock.reservation</field>
         <field name="arch" type="xml">
             <form create="0">
                 <header>
@@ -68,6 +70,7 @@
                             <field name="used_qty"/>
                             <field name="released_qty"/>
                             <field name="remaining_qty"/>
+                            <field name="held_qty" decoration-warning="held_qty &lt; remaining_qty"/>
                         </group>
                     </group>
                     <field name="note" placeholder="Notes..."/>
@@ -77,11 +80,12 @@
     </record>
 
     <record id="stock_reservation_search" model="ir.ui.view">
-        <field name="name">mst.stock.reservation.search</field>
-        <field name="model">mst.stock.reservation</field>
+        <field name="name">stock.reservation.search</field>
+        <field name="model">stock.reservation</field>
         <field name="arch" type="xml">
             <search>
                 <field name="name"/>
+                <field name="description"/>
                 <field name="product_id"/>
                 <field name="sale_order_id"/>
                 <field name="partner_id"/>
@@ -103,7 +107,7 @@
 
     <record id="action_stock_reservation" model="ir.actions.act_window">
         <field name="name">Stock Reservations</field>
-        <field name="res_model">mst.stock.reservation</field>
+        <field name="res_model">stock.reservation</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="stock_reservation_search"/>
         <field name="context">{'search_default_booked': 1, 'search_default_groupby_product': 1}</field>

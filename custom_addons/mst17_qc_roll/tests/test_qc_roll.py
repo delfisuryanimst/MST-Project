@@ -6,7 +6,7 @@ from odoo.addons.mst17_qc_roll.models.stock_lot import ROLL_ID, epc_v4
 
 @tagged("post_install", "-at_install")
 class TestQcRoll(TransactionCase):
-    """FDD QC ID Roll R-01..R-12, with the rolls of mockup boards 7-9."""
+    """FDD QC ID Roll R-01..R-16, with the rolls of mockup boards 7-9."""
 
     @classmethod
     def setUpClass(cls):
@@ -191,3 +191,191 @@ class TestQcRoll(TransactionCase):
         ins = self._inspection(lot, 105.0, lot_warna_result="19")
         self.assertEqual(ins.result_type, "mixed")
         self.assertEqual(ins.result_preview, "Lot Warna + Qty Correction MO, same lot")
+
+    # ------------------------------------------------------------------ phase 2 and 3
+
+    def _user(self, *groups):
+        return self.env["res.users"].create({
+            "name": "QC test user", "login": "qc_test_%s" % len(self.env["res.users"].search([])),
+            "groups_id": [(6, 0, [self.env.ref(g).id for g in groups])]})
+
+    def _avco_roll(self, qty, price=10.0):
+        """A roll of its own average cost product with real stock value (an adjustment is valued at the
+        current average cost, so every roll gets a new product to keep the price per unit exact)."""
+        categ = self.env["product.category"].create({"name": "AVCO QC", "property_cost_method": "average"})
+        product = self.env["product.product"].create({
+            "name": "AVCO fabric", "type": "product", "tracking": "lot", "categ_id": categ.id,
+            "standard_price": price})
+        lot = self.env["stock.lot"].create({
+            "name": self.env["ir.sequence"].next_by_code("mst.roll.id"), "product_id": product.id})
+        quant = self.env["stock.quant"].with_context(inventory_mode=True).create({
+            "product_id": product.id, "location_id": self.qc.id, "lot_id": lot.id, "inventory_quantity": qty})
+        quant.action_apply_inventory()
+        return lot
+
+    def _value(self, product):
+        product.invalidate_recordset(["value_svl", "quantity_svl"])
+        return round(product.value_svl, 2)
+
+    def test_mass_lot_warna(self):
+        """R-04 / T-01: one Lot Warna for many rolls; a roll waiting in QC takes it as result."""
+        lot_a = self._roll(10.0, mst_lot_warna="01")
+        lot_b = self._roll(20.0, mst_lot_warna="01")
+        lot_c = self._roll(5.0)
+        waiting = self._inspection(lot_b, 20.0)
+        count = self.env["stock.lot"].mst_set_lot_warna([lot_a.name, lot_b.name, lot_c.name, lot_a.name], " 19 ")
+        self.assertEqual(count, 3)
+        self.assertEqual((lot_a.mst_lot_warna, lot_c.mst_lot_warna), ("19", "19"))
+        history = lot_a.mst_history_ids.filtered(lambda h: h.event == "lot_warna")
+        self.assertEqual((history.old_value, history.new_value), ("01", "19"))
+        # The roll in QC changes only when the result is validated.
+        self.assertEqual((lot_b.mst_lot_warna, waiting.lot_warna_result), ("01", "19"))
+        waiting.action_validate_result()
+        self.assertEqual(lot_b.mst_lot_warna, "19")
+        self.assertFalse(waiting.conversion_ids)
+        with self.assertRaises(UserError):
+            self.env["stock.lot"].mst_set_lot_warna(["R99-999999"], "19")
+        with self.assertRaises(UserError):
+            self.env["stock.lot"].mst_set_lot_warna([lot_a.name], "  ")
+
+    def test_mass_lot_warna_wizard_and_rights(self):
+        lot_a, lot_b = self._roll(1.0), self._roll(2.0)
+        wizard = self.env["mst.qc.lot.warna"].create({
+            "lot_warna": "20", "roll_names": "%s\n%s;" % (lot_a.name, lot_b.name)})
+        wizard.action_apply()
+        self.assertEqual((lot_a.mst_lot_warna, lot_b.mst_lot_warna), ("20", "20"))
+        stock_user = self._user("stock.group_stock_user")
+        with self.assertRaises(AccessError):
+            self.env["stock.lot"].with_user(stock_user).mst_set_lot_warna([lot_a.name], "21")
+
+    def test_reprint_flag_and_labels(self):
+        """R-13 / T-08: a label is out of date when qty, Lot Warna or product changed since it was printed."""
+        lot_a = self._roll(30.0, mst_lot_warna="01")
+        lot_b = self._roll(40.0, mst_lot_warna="01")
+        self.assertTrue(lot_a.mst_need_reprint)  # no label yet
+        (lot_a | lot_b).action_mst_mark_printed()
+        self.assertFalse(lot_a.mst_need_reprint or lot_b.mst_need_reprint)
+        self.assertIn("label", self._events(lot_a))
+        # Lot Warna of one roll changes after the label was printed.
+        self.env["stock.lot"].mst_set_lot_warna([lot_a.name], "19")
+        self.assertTrue(lot_a.mst_need_reprint)
+        self.assertFalse(lot_b.mst_need_reprint)
+        transfer = self.env["stock.picking"].create({
+            "picking_type_id": self.wh.int_type_id.id, "location_id": self.qc.id,
+            "location_dest_id": self.l0500.id,
+            "move_ids": [(0, 0, {"name": "to L0500", "product_id": self.product.id, "product_uom_qty": 70.0,
+                                 "product_uom": self.product.uom_id.id, "location_id": self.qc.id,
+                                 "location_dest_id": self.l0500.id})]})
+        transfer.action_confirm()
+        transfer.action_assign()
+        self.assertEqual(transfer.move_line_ids.lot_id, lot_a | lot_b)
+        shown = self.env["stock.lot"].search(transfer.action_mst_roll_labels()["domain"])
+        self.assertEqual(shown, lot_a)  # only the roll that changed
+        # A qty correction also asks for a new label, and printing clears it again.
+        self._inspection(lot_b, 36.0, reason="Short").action_validate_result()
+        self.assertTrue(lot_b.mst_need_reprint)
+        lot_b.action_mst_mark_printed()
+        self.assertFalse(lot_b.mst_need_reprint)
+
+    def test_qty_correction_carry(self):
+        """R-07 / T-02, Carry: the roll keeps its whole value, the price per unit changes."""
+        lot = self._avco_roll(100.0, price=10.0)
+        self.assertEqual(self._value(lot.product_id), 1000.0)
+        self.env.company.mst_qty_adjust_valuation = "carry"
+        self._inspection(lot, 80.0, reason="Short roll").action_validate_result()
+        self.assertAlmostEqual(self._qty(lot), 80.0)
+        self.assertEqual(self._value(lot.product_id), 1000.0)
+
+    def test_qty_correction_tolerance(self):
+        """R-07, Tolerance: within the tolerance the value carries; above it the difference is a loss."""
+        self.env.company.mst_qty_adjust_valuation = "tolerance"
+        small = self._avco_roll(100.0, price=10.0)
+        self._inspection(small, 97.0).action_validate_result()  # 3% <= 5%
+        self.assertEqual(self._value(small.product_id), 1000.0)
+        big = self._avco_roll(100.0, price=10.0)
+        self._inspection(big, 80.0, reason="Short roll").action_validate_result()  # 20% > 5%
+        self.assertEqual(self._value(big.product_id), 800.0)  # 20 units lost at the old price (10)
+
+    def test_cancel_result_data_and_qty(self):
+        """R-16 / T-11: cancelling brings qty and Lot Warna back; the line can be validated again."""
+        lot = self._roll(59.60, mst_lot_warna="01")
+        ins = self._inspection(lot, 51.0, lot_warna_result="19", reason="Short roll")
+        ins.action_validate_result()
+        alert = ins.alert_id
+        self.assertEqual((lot.mst_lot_warna, self._qty(lot)), ("19", 51.0))
+        ins.action_cancel_result()
+        self.assertEqual((ins.result_state, ins.result_type_done), ("draft", False))
+        self.assertEqual((lot.mst_lot_warna, round(self._qty(lot), 2)), ("01", 59.60))
+        self.assertFalse(ins.alert_id)
+        self.assertEqual(alert.state, "cancelled")
+        self.assertIn("batal", self._events(lot))
+        ins.action_validate_result()
+        self.assertEqual(ins.result_state, "validated")
+
+    def test_cancel_result_scrap_and_rights(self):
+        lot = self._roll(100.0)
+        ins = self._inspection(lot, 70.0, qty_scrap=30.0)
+        ins.action_validate_result()
+        self.assertEqual(self._qty(lot), 70.0)
+        user = self._user("stock.group_stock_user", "mst17_qc_roll.group_qc_inspector")
+        with self.assertRaises(AccessError):
+            ins.with_user(user).action_cancel_result()
+        ins.action_cancel_result()
+        self.assertEqual(self._qty(lot), 100.0)
+        with self.assertRaises(UserError):
+            ins.action_cancel_result()  # not validated anymore
+
+    def test_cancel_split_returns_one_roll(self):
+        lot = self._roll(97.20, mst_lot_warna="02")
+        ins = self._inspection(lot, 0.0, piece_ids=[(0, 0, {"qty": 60.0, "lot_warna": "19"}),
+                                                    (0, 0, {"qty": 37.20, "lot_warna": "20"})])
+        ins.action_validate_result()
+        piece = ins.piece_ids.new_lot_id
+        ins.action_cancel_result()
+        self.assertEqual((round(self._qty(lot), 2), self._qty(piece), lot.mst_lot_warna), (97.20, 0.0, "02"))
+        self.assertFalse(ins.piece_ids.new_lot_id)
+
+    def test_cancel_refused_when_roll_left_qc(self):
+        lot = self._roll(50.0)
+        ins = self._inspection(lot, 45.0, reason="Short")
+        ins.action_validate_result()
+        move = self.env["stock.move"].create({
+            "name": "out of QC", "product_id": self.product.id, "product_uom_qty": 10.0,
+            "product_uom": self.product.uom_id.id, "location_id": self.qc.id, "location_dest_id": self.l0500.id})
+        move._action_confirm()
+        move._action_assign()
+        move.picked = True
+        move._action_done()
+        with self.assertRaises(UserError):
+            ins.action_cancel_result()
+
+    def test_difference_report(self):
+        """R-15: one row per validated roll, the % of a group = total difference / total tested qty."""
+        a, b = self._roll(100.0), self._roll(200.0)
+        # No Qty Down given: the column stays empty (NULL) and the report must still show the difference.
+        ins_a = self._inspection(a, 90.0, qty_scrap=5.0)  # difference 5 (5%, inside the tolerance)
+        ins_b = self._inspection(b, 180.0, reason="Short")  # difference 20 (10%)
+        draft_only = self._inspection(self._roll(10.0), 10.0)
+        (ins_a | ins_b).action_validate_result()
+        self.env.flush_all()
+        Report = self.env["mst.qc.difference.report"]
+        rows = Report.search([("inspection_id", "in", (ins_a | ins_b | draft_only).ids)], order="qty_test")
+        self.assertEqual(len(rows), 2)  # a draft roll is not reported
+        self.assertEqual((rows[0].qty_test, rows[0].qty_result, rows[0].qty_scrap, rows[0].qty_diff),
+                         (100.0, 90.0, 5.0, 5.0))
+        self.assertAlmostEqual(rows[1].diff_pct, 10.0)
+        total = Report.read_group([("inspection_id", "in", (ins_a | ins_b).ids)],
+                                  ["qty_test:sum", "qty_diff:sum", "diff_pct"], [])[0]
+        self.assertEqual((total["qty_test"], total["qty_diff"]), (300.0, 25.0))
+        self.assertAlmostEqual(total["diff_pct"], 25.0 / 300.0 * 100.0)
+        finance = self._user("account.group_account_readonly")
+        self.assertEqual(len(Report.with_user(finance).search([("inspection_id", "in", ins_a.ids)])), 1)
+        with self.assertRaises(AccessError):
+            Report.with_user(self._user("stock.group_stock_user")).search([])
+
+    def test_defect_points_on_alert(self):
+        lot = self._roll(50.0)
+        ins = self._inspection(lot, 40.0, qty_scrap=10.0)
+        ins.action_validate_result()
+        self.assertTrue(ins.alert_id)
+        self.assertEqual(ins.alert_id.defect_points, ins.akumulasi_poin)

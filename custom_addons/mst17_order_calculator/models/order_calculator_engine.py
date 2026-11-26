@@ -27,10 +27,8 @@ GREIGE_TIPS = {
 
 
 def _fmt(number):
-    """1234.5 -> '1.234,5' (Indonesian format, no trailing zero)."""
-    text = "{:,.1f}".format(number)
-    if text.endswith(".0"):
-        text = text[:-2]
+    """1234.56 -> '1.234,56' (Indonesian format, up to 2 decimals like MST Mobile, no trailing zero)."""
+    text = "{:,.2f}".format(number).rstrip("0").rstrip(".")
     return text.translate({ord(","): ".", ord("."): ","})
 
 
@@ -80,6 +78,16 @@ class OrderCalculatorEngine(models.AbstractModel):
         return warehouses
 
     @api.model
+    def _bookings(self, env, moves):
+        """Move id -> Book Stock / Booking Form line holding it (mst17_sales_booking, when installed)."""
+        bookings = {}
+        for model in ("stock.reservation", "mst.sale.booking.line"):
+            if model in env:
+                for booking in env[model].search([("move_id", "in", moves.ids)]):
+                    bookings[booking.move_id.id] = booking
+        return bookings
+
+    @api.model
     def _product_data(self, product):
         """Stock, incoming and outgoing of one product in the warehouses allowed for the user.
         Read with sudo: sales users may not read POs or other sales' orders, only this summary leaves."""
@@ -124,15 +132,25 @@ class OrderCalculatorEngine(models.AbstractModel):
             })
 
         demand = []
-        for move in Move.search(open_domain + out_domain, order="date, id"):
+        out_moves = Move.search(open_domain + out_domain, order="date, id")
+        bookings = self._bookings(env, out_moves)
+        for move in out_moves:
+            booking = bookings.get(move.id)
             order = move.sale_line_id.order_id
-            date = fields.Date.context_today(self, order.commitment_date or move.date)
+            if booking and "sale_order_id" in booking._fields:
+                order = booking.sale_order_id
+            # Like MST Mobile: a booking holds the stock from today, an SO counts on its delivery date.
+            date = today if booking else fields.Date.context_today(self, order.commitment_date or move.date)
+            form = booking and "booking_id" in booking._fields and booking.booking_id
+            valid = booking and (booking.expiry_date if form else booking.date_validity)
             demand.append({
                 "qty": move.product_qty,
                 "date": date,
                 "day": (date - today).days,
-                "sales": order.user_id.name or "",
-                "kind": "SO" if order else (move.picking_type_id.name or "Keluar"),
+                "sales": (booking or order).user_id.name or "",
+                "kind": "Booking" if booking else "SO" if order else (move.picking_type_id.name or "Keluar"),
+                "number": (form or booking).name if booking else order.name or "",
+                "valid": valid and fields.Date.to_date(valid),
             })
 
         is_import = bool(country) and bool(env["purchase.order.line"].search_count([
@@ -192,7 +210,8 @@ class OrderCalculatorEngine(models.AbstractModel):
 
     def _stock_plan(self, data, hist, qty, scenario):
         qc_days = hist["qc_days"][scenario]
-        events, stale = [{"day": 0, "qty": data["rack"], "label": "Siap di rak sekarang", "out": False}], []
+        events, stale = [{"day": 0, "qty": data["rack"], "label": "Siap di rak sekarang", "out": False,
+                          "rack": True}], []
         if data["qc"] > 0:
             events.append({"day": qc_days, "qty": data["qc"],
                            "label": "Selesai QC (sekarang di %s)" % data["qc_name"], "out": False})
@@ -205,10 +224,9 @@ class OrderCalculatorEngine(models.AbstractModel):
             events.append({"day": max(day, 1) + qc_days, "qty": x["qty"], "out": False,
                            "label": "%s (rencana %s)" % (x["kind"], self._date(data, x["day"]))})
         for x in data["demand"]:
-            events.append({"day": max(0, x["day"]), "qty": -x["qty"], "out": True,
-                           "label": "%s · %s" % (x["kind"], x["sales"]) if x["sales"] else x["kind"]})
-        # FIFO: on the same day, outgoing goes before incoming.
-        events.sort(key=lambda e: (e["day"], not e["out"]))
+            events.append({"day": max(0, x["day"]), "qty": -x["qty"], "out": True, "label": self._demand_label(data, x)})
+        # Like MST Mobile: the rack comes first; then on the same day outgoing goes before incoming (FIFO).
+        events.sort(key=lambda e: (e["day"], 0 if e.get("rack") else 1 if e["out"] else 2))
 
         balance = 0.0
         for event in events:
@@ -227,6 +245,15 @@ class OrderCalculatorEngine(models.AbstractModel):
         ), None)
         return {"events": events, "floor": floor, "stale": stale,
                 "free_now": max(0.0, floor[now]), "ready_day": ready_day}
+
+    def _demand_label(self, data, x):
+        """"Booking BOOK/2026/0001 · Sales berlaku s/d 22 Nov" / "SO S00010 · Sales" (as MST Mobile, plus SO number)."""
+        label = " ".join(filter(None, [x["kind"], x.get("number")]))
+        if x["sales"]:
+            label += " · " + x["sales"]
+        if x.get("valid"):
+            label += " berlaku s/d " + self._date(data, (x["valid"] - data["today"]).days)
+        return label
 
     @staticmethod
     def _available_at(plan, day):
@@ -301,7 +328,8 @@ class OrderCalculatorEngine(models.AbstractModel):
         if need_day is None:
             available = plan["free_now"]
             if available >= qty:
-                alert = ("ok", "Bisa dikirim sekarang", "%s tersedia tanpa mengganggu order lain." % q(qty))
+                alert = ("ok", "Bisa dikirim sekarang", "%s tersedia tanpa mengganggu order lain. Sisa bebas setelah order Anda: %s."
+                         % (q(qty), q(available - qty)))
             elif plan["ready_day"] is not None:
                 alert = ("warn", "Sebagian sekarang, lengkap %s" % ready(plan) if available else "Siap %s" % ready(plan),
                          "Sekarang bebas %s; kekurangan %s dari barang yang akan datang." % (q(available), q(qty - available)))
@@ -355,6 +383,13 @@ class OrderCalculatorEngine(models.AbstractModel):
             if alternatives:
                 tips.append("Alternatif warna lain artikel yang sama: %s." % ", ".join(
                     "%s (%s)" % (a["name"], q(a["free"])) for a in alternatives))
+        for x in data["demand"]:
+            if x["kind"] == "Booking":
+                tips.append("Ada booking %s %s (%s)%s. Kalau booking itu tidak jadi SO, stok kembali tersedia. "
+                            "Koordinasikan dengan %s atau SPV bila customer Anda lebih siap." % (
+                                x["sales"] or "sales lain", q(x["qty"]), x.get("number") or "-",
+                                " berlaku s/d " + self._date(data, (x["valid"] - data["today"]).days) if x.get("valid") else "",
+                                x["sales"] or "sales tersebut"))
         if plan["free_now"] >= qty or plan["ready_day"] is not None:
             tips.append("Kalau customer setuju, buat quotation dan Book Stock supaya qty terkunci.")
         warning = False
@@ -370,8 +405,10 @@ class OrderCalculatorEngine(models.AbstractModel):
             "tips": tips,
             "warning": warning,
             "orders": [{
-                "sales": x["sales"], "kind": x["kind"], "qty": _fmt(x["qty"]),
-                "date": self._date(data, x["day"]) + (" (lewat)" if x["day"] < 0 else ""),
+                "sales": x["sales"], "qty": _fmt(x["qty"]),
+                "kind": " ".join(filter(None, [x["kind"], x.get("number")])) + (
+                    " s/d " + self._date(data, (x["valid"] - data["today"]).days) if x.get("valid") else ""),
+                "date": "hari ini" if x["kind"] == "Booking" else self._date(data, x["day"]) + (" (lewat)" if x["day"] < 0 else ""),
                 "qty_value": x["qty"], "day": x["day"], "past": x["day"] < 0,
             } for x in data["demand"]],
             "sequence": [{

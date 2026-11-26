@@ -85,6 +85,7 @@ class MstQcInspection(models.Model):
         [("draft", "Draft"), ("validated", "Validated")], default="draft", required=True, readonly=True,
         tracking=True)
     qty_before = fields.Float(digits=(16, 2), readonly=True, help="Qty of the roll when it was validated.")
+    lot_warna_before = fields.Char(readonly=True, help="Lot Warna of the roll when it was validated.")
     result_type_done = fields.Selection(RESULT_TYPES, readonly=True)
     validated_by_id = fields.Many2one("res.users", readonly=True)
     validated_date = fields.Datetime(readonly=True)
@@ -335,6 +336,7 @@ class MstQcInspection(models.Model):
         lot = self.lot_id
         qty_before = self.qty_roll
         result_type = self.result_type
+        lot_warna_before = lot.mst_lot_warna
         above_tolerance = self._diff_above_tolerance()
         if self._lot_warna_changed():
             lot._roll_event("lot_warna", lot.mst_lot_warna, self.lot_warna_result, self.picking_id)
@@ -349,13 +351,14 @@ class MstQcInspection(models.Model):
         else:
             downgrade = self.qty_down > 0 and self._make_downgrade(self.qty_down)
             if not float_is_zero(left - self.qty_result, precision_rounding=self._rounding()):
-                self.conversion_ids |= self._make_qty_adjust(left, self.qty_result)
+                self.conversion_ids |= self._make_qty_adjust(left, self.qty_result, above_tolerance)
             if downgrade:
                 self.conversion_ids |= downgrade
                 self.lot_id._mst_move_epc(downgrade.produce_line_ids.lot_id, downgrade)
         self.write({
             "result_state": "validated",
             "qty_before": qty_before,
+            "lot_warna_before": lot_warna_before,
             "result_type_done": result_type,
             "validated_by_id": self.env.user.id,
             "validated_date": fields.Datetime.now(),
@@ -404,32 +407,42 @@ class MstQcInspection(models.Model):
             lot.sudo().write(data)
         return lot
 
-    def _make_conversion(self, title, conversion_type, consume_qty, produce_items):
-        """Simplified MO, validated at once. produce_items is a list of (product, qty, lot).
+    def _make_conversion(self, title, conversion_type, consume_items, produce_items, carry=False, location=None):
+        """Simplified MO, validated at once. Items are (product, qty, lot); a produce item may add a
+        price per unit. carry (R-07): "value" = the produced goods get the whole consumed value,
+        "unit" = they get the consumed price per unit (a qty difference then goes to Inventory Loss).
 
         The consume moves are done before the produce moves, so a roll that keeps its lot name never
         goes below zero (TSD "Stock Conversion dengan lot sama").
         """
         self.ensure_one()
-        location = self._roll_location()
-        line = {"location_id": location.id}
+        line = {"location_id": (location or self._roll_location()).id}
+        produce_items = [item for item in produce_items if item[1] > 0]
         conversion = self.env["qc.conversion"].create({
             "name": title,
             "conversion_type": conversion_type,
             "origin": "%s / %s" % (self.picking_id.name, self.lot_id.name),
             "company_id": (self.company_id or self.env.company).id,
             "consume_line_ids": [fields.Command.create(dict(
-                line, line_type="consume", product_id=self.product_id.id, qty=consume_qty, lot_id=self.lot_id.id,
-            ))] if consume_qty > 0 else [],
+                line, line_type="consume", product_id=product.id, qty=qty, lot_id=lot.id,
+            )) for product, qty, lot in consume_items if qty > 0],
             "produce_line_ids": [fields.Command.create(dict(
-                line, line_type="produce", product_id=product.id, qty=qty, lot_id=lot.id,
-            )) for product, qty, lot in produce_items if qty > 0],
+                line, line_type="produce", product_id=item[0].id, qty=item[1], lot_id=item[2].id,
+            )) for item in produce_items],
         })
-        for lines in (conversion.consume_line_ids, conversion.produce_line_ids):
-            moves = self.env["stock.move"]
-            for conversion_line in lines:
-                moves |= conversion_line._create_move()
-            moves._action_done()
+        consumed = self.env["stock.move"].concat(*(l._create_move() for l in conversion.consume_line_ids))
+        consumed._action_done()
+        produced = self.env["stock.move"]
+        for conversion_line, item in zip(conversion.produce_line_ids, produce_items):
+            move = conversion_line._create_move()
+            if len(item) > 3:
+                move.price_unit = item[3]
+            produced |= move
+        if carry and consumed and produced:
+            value = -sum(consumed.sudo().stock_valuation_layer_ids.mapped("value"))
+            qty = sum((produced if carry == "value" else consumed).mapped("product_qty"))
+            produced.write({"price_unit": value / qty})
+        produced._action_done()
         conversion.state = "done"
         return conversion
 
@@ -439,7 +452,8 @@ class MstQcInspection(models.Model):
         lot_b = self._get_roll_lot(product_b)
         if not lot_b.mst_item_a_id:
             lot_b.sudo().mst_item_a_id = self.product_id
-        conversion = self._make_conversion(_("Downgrade"), "downgrade", qty, [(product_b, qty, lot_b)])
+        conversion = self._make_conversion(
+            _("Downgrade"), "downgrade", [(self.product_id, qty, self.lot_id)], [(product_b, qty, lot_b)])
         self.lot_id._roll_event("turun_grade", qty, False, conversion, _("to %s", product_b.display_name))
         lot_b._roll_event("turun_grade", False, qty, conversion, _("from %s", self.product_id.display_name))
         return conversion
@@ -449,17 +463,24 @@ class MstQcInspection(models.Model):
         self.ensure_one()
         product = self.product_result_id
         lot = self._get_roll_lot(product)
-        conversion = self._make_conversion(_("Product Change"), "product_change", old_qty, [(product, new_qty, lot)])
+        # The roll keeps its whole value in the other product (TSD appendix B).
+        conversion = self._make_conversion(_("Product Change"), "product_change", [(self.product_id, old_qty, self.lot_id)],
+                                           [(product, new_qty, lot)], carry="value")
         self.lot_id._roll_event("ganti_produk", self.product_id.display_name, product.display_name, conversion,
                                 self.reason)
         lot._roll_event("ganti_produk", self.product_id.display_name, product.display_name, conversion, self.reason)
         self.lot_id._mst_move_epc(lot, conversion)
         return conversion
 
-    def _make_qty_adjust(self, old_qty, new_qty):
+    def _make_qty_adjust(self, old_qty, new_qty, above_tolerance=False):
+        """R-07: Carry keeps the roll value; Tolerance carries only within the tolerance, above it the
+        difference goes to Inventory Loss at the old price per unit (the standard Odoo valuation)."""
         self.ensure_one()
+        rule = (self.company_id or self.env.company).mst_qty_adjust_valuation
+        carry = "value" if rule == "carry" or not above_tolerance else "unit"
         conversion = self._make_conversion(
-            _("Qty Correction"), "qty_adjust", old_qty, [(self.product_id, new_qty, self.lot_id)])
+            _("Qty Correction"), "qty_adjust", [(self.product_id, old_qty, self.lot_id)],
+            [(self.product_id, new_qty, self.lot_id)], carry=carry)
         self.lot_id._roll_event("qty", old_qty, new_qty, conversion, self.reason)
         return conversion
 
@@ -487,7 +508,7 @@ class MstQcInspection(models.Model):
             ))
             items.append((self.product_id, piece.qty, piece.new_lot_id))
         total = sum(self.piece_ids.mapped("qty"))
-        conversion = self._make_conversion(_("Split"), "split", total, items)
+        conversion = self._make_conversion(_("Split"), "split", [(self.product_id, total, lot)], items, carry="value")
         new_ids = ", ".join((self.piece_ids - keeper).mapped("new_lot_id.name"))
         lot._roll_event("pecah", total, keeper.qty, conversion, _("New rolls: %s", new_ids))
         for piece in self.piece_ids - keeper:
@@ -516,6 +537,83 @@ class MstQcInspection(models.Model):
         action.update({"domain": [("id", "in", drafts.ids)], "context": {}})
         return action
 
+    # ------------------------------------------------------------------ cancel (FDD R-16)
+
+    def action_cancel_result(self):
+        """Undo a validated result while the roll is still in the QC location: the Simplified MOs and
+        Scraps are reversed at their own price, the Lot Warna and the tag come back, the line is draft again."""
+        self._check_access_koordinator()
+        for ins in self:
+            ins._check_cancel()
+        for ins in self:
+            ins._cancel_result()
+        return True
+
+    def _check_cancel(self):
+        self.ensure_one()
+        label = self.lot_id.name
+        if self.result_state != "validated":
+            raise UserError(_("%s is not validated.", label))
+        lots = self.lot_id | self.conversion_ids.produce_line_ids.lot_id
+        if self.child_ids.filtered(lambda c: c.result_state == "validated") or self.search_count([
+                ("lot_id", "in", lots.ids), ("id", "!=", self.id), ("result_state", "=", "validated"),
+                ("validated_date", ">=", self.validated_date)]):
+            raise UserError(_("%s has a later QC result; cancel that one first.", label))
+        for line in self.conversion_ids.produce_line_ids:
+            if float_compare(self._lot_qty(line.lot_id, self.location_id), line.qty,
+                             precision_rounding=self._rounding()) < 0:
+                raise UserError(_("%(roll)s is no longer complete in %(location)s, the result cannot be cancelled.",
+                                  roll=line.lot_id.name, location=self.location_id.display_name))
+
+    @api.model
+    def _unit_price(self, moves):
+        """Price per unit of done moves, from their valuation."""
+        qty = sum(moves.mapped("product_qty"))
+        return abs(sum(moves.sudo().stock_valuation_layer_ids.mapped("value"))) / qty if qty else 0.0
+
+    def _cancel_result(self):
+        self.ensure_one()
+        lot = self.lot_id
+        reversed_docs = self.env["qc.conversion"]
+        for conversion in self.conversion_ids.sorted("id", reverse=True):
+            consumed = conversion.move_ids.filtered(lambda m: m.location_id.usage == "internal")
+            back = [(l.product_id, l.qty, l.lot_id, self._unit_price(consumed.filtered(
+                lambda m, l=l: m.move_line_ids.lot_id == l.lot_id))) for l in conversion.consume_line_ids]
+            reversed_docs |= self._make_conversion(
+                _("Cancel %s", conversion.reference), conversion.conversion_type,
+                [(l.product_id, l.qty, l.lot_id) for l in conversion.produce_line_ids], back,
+                location=conversion.consume_line_ids[:1].location_id)
+        for scrap in self.scrap_ids:
+            self._return_scrap(scrap)
+        for other in self.conversion_ids.produce_line_ids.lot_id - lot:
+            other._mst_move_epc(lot, reversed_docs[:1])
+        if (lot.mst_lot_warna or "") != (self.lot_warna_before or ""):
+            lot.sudo().mst_lot_warna = self.lot_warna_before
+        lot._roll_event("batal", self.result_type_done, False, reversed_docs[:1] or None,
+                        ", ".join(reversed_docs.mapped("reference")) or False)
+        self.alert_id.sudo().state = "cancelled"
+        self.write({"result_state": "draft", "result_type_done": False, "validated_by_id": False,
+                    "validated_date": False, "alert_id": False,
+                    "conversion_ids": [fields.Command.clear()], "scrap_ids": [fields.Command.clear()]})
+        self.piece_ids.new_lot_id = False
+
+    def _return_scrap(self, scrap):
+        """Bring scrapped qty back to where it was scrapped, at the scrap's price."""
+        self.ensure_one()
+        source, dest = scrap.scrap_location_id, scrap.location_id
+        move = self.env["stock.move"].sudo().create({
+            "name": _("Cancel %s", scrap.name), "origin": self.picking_id.name, "product_id": scrap.product_id.id,
+            "product_uom": scrap.product_uom_id.id, "product_uom_qty": scrap.scrap_qty,
+            "location_id": source.id, "location_dest_id": dest.id, "company_id": scrap.company_id.id,
+            "price_unit": self._unit_price(scrap.move_ids), "is_inventory": True, "picked": True,
+            "move_line_ids": [fields.Command.create({
+                "product_id": scrap.product_id.id, "product_uom_id": scrap.product_uom_id.id,
+                "quantity": scrap.scrap_qty, "lot_id": scrap.lot_id.id, "picked": True,
+                "location_id": source.id, "location_dest_id": dest.id, "company_id": scrap.company_id.id})],
+        })
+        move._action_done()
+        self.lot_id._roll_event("batal", scrap.scrap_qty, False, move, _("Scrap %s returned", scrap.name))
+
     def _make_alert(self):
         self.ensure_one()
         return self.env["mst.qc.alert"].sudo().create({
@@ -532,6 +630,7 @@ class MstQcInspection(models.Model):
             "qty_scrap": self.qty_scrap,
             "qty_diff": self.qty_before - self._kept_qty() - self.qty_down - self.qty_scrap,
             "reason": self.reason,
+            "defect_points": self.akumulasi_poin,
             "conversion_ids": [fields.Command.set(self.conversion_ids.ids)],
             "scrap_ids": [fields.Command.set(self.scrap_ids.ids)],
         })

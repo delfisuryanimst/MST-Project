@@ -10,5 +10,9 @@
             <field name="key">mst17_sales_journey.qc_warning_days</field>
             <field name="value">14</field>
         </record>
+        <record id="param_booking_warning_days" model="ir.config_parameter">
+            <field name="key">mst17_sales_journey.booking_warning_days</field>
+            <field name="value">3</field>
+        </record>
     </data>
 </odoo>

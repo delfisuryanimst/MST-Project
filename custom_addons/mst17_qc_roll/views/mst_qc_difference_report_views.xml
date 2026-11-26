@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mst_qc_difference_report_pivot" model="ir.ui.view">
+        <field name="name">mst.qc.difference.report.pivot</field>
+        <field name="model">mst.qc.difference.report</field>
+        <field name="arch" type="xml">
+            <pivot string="QC Qty Difference" sample="1">
+                <field name="partner_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="qty_test" type="measure"/>
+                <field name="qty_result" type="measure"/>
+                <field name="qty_down" type="measure"/>
+                <field name="qty_scrap" type="measure"/>
+                <field name="qty_diff" type="measure"/>
+                <field name="diff_pct" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_mst_qc_difference_report_tree" model="ir.ui.view">
+        <field name="name">mst.qc.difference.report.tree</field>
+        <field name="model">mst.qc.difference.report</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="date"/>
+                <field name="partner_id"/>
+                <field name="product_id"/>
+                <field name="lot_id"/>
+                <field name="qty_test" sum="Total"/>
+                <field name="qty_result" sum="Total"/>
+                <field name="qty_down" sum="Total"/>
+                <field name="qty_scrap" sum="Total"/>
+                <field name="qty_diff" sum="Total"/>
+                <field name="diff_pct"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_mst_qc_difference_report_search" model="ir.ui.view">
+        <field name="name">mst.qc.difference.report.search</field>
+        <field name="model">mst.qc.difference.report</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="product_id"/>
+                <field name="lot_id"/>
+                <filter name="with_diff" string="With Difference" domain="[('qty_diff', '!=', 0)]"/>
+                <separator/>
+                <filter name="date" string="Date" date="date"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_partner" string="Vendor" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_product" string="Product" context="{'group_by': 'product_id'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mst_qc_difference_report" model="ir.actions.act_window">
+        <field name="name">QC Qty Difference</field>
+        <field name="res_model">mst.qc.difference.report</field>
+        <field name="view_mode">pivot,tree</field>
+    </record>
+</odoo>

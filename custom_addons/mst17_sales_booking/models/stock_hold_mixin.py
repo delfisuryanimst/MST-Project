@@ -1,5 +1,4 @@
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
 from odoo.tools import float_compare, float_is_zero
 
 
@@ -22,6 +21,8 @@ class StockHoldMixin(models.AbstractModel):
                                  digits="Product Unit of Measure")
     free_qty = fields.Float(string="Available Quantity", compute="_compute_free_qty",
                             digits="Product Unit of Measure")
+    held_qty = fields.Float(string="Held Qty", compute="_compute_held_qty", digits="Product Unit of Measure",
+                            help="Part of the remaining qty really held in stock; the rest waits for incoming goods.")
     move_id = fields.Many2one("stock.move", string="Reservation Move", readonly=True, copy=False)
 
     @api.depends("product_id")
@@ -34,6 +35,18 @@ class StockHoldMixin(models.AbstractModel):
         for rec in self:
             rec.remaining_qty = rec.product_uom_qty - rec.used_qty - rec.released_qty
 
+    @api.depends("move_id.quantity", "move_id.state", "remaining_qty")
+    def _compute_held_qty(self):
+        for rec in self:
+            move = rec.move_id
+            held = move.quantity if move.state not in (False, "done", "cancel") else 0.0
+            rounding = rec.product_uom.rounding or 0.01
+            gap = rec.remaining_qty - held
+            # A unit conversion can leave one rounding unit short (100 m reserved as 99.99 m): fully held.
+            if held and gap > 0 and float_compare(gap, rounding, precision_rounding=rounding) <= 0:
+                held = rec.remaining_qty
+            rec.held_qty = held
+
     @api.depends("product_id")
     def _compute_free_qty(self):
         for rec in self:
@@ -44,12 +57,14 @@ class StockHoldMixin(models.AbstractModel):
         raise NotImplementedError
 
     def _hold_stock(self):
+        """Hold the free stock; like live, a booking larger than the free stock is still made and its
+        move waits for incoming goods. Returns a warning action when something is not held yet."""
         dest = self.env.ref("mst17_sales_booking.stock_location_booking")
         moves = self.env["stock.move"].sudo().create([{
             "name": rec.display_name,
             "origin": rec.display_name,
             "product_id": rec.product_id.id,
-            "product_uom_qty": rec.product_uom_qty,
+            "product_uom_qty": rec.remaining_qty,
             "product_uom": rec.product_uom.id,
             "location_id": rec._hold_location().id,
             "location_dest_id": dest.id,
@@ -57,16 +72,29 @@ class StockHoldMixin(models.AbstractModel):
         } for rec in self])
         moves._action_confirm(merge=False)
         moves._action_assign()
-        short = [
-            "%s: %s / %s %s" % (move.product_id.display_name, move.quantity, move.product_uom_qty,
-                                move.product_uom.name)
-            for move in moves
-            if float_compare(move.quantity, move.product_uom_qty, precision_rounding=move.product_uom.rounding) < 0
-        ]
-        if short:
-            raise UserError(_("Not enough free stock to book (free / asked):\n%s", "\n".join(short)))
         for rec, move in zip(self, moves):
             rec.move_id = move
+        return self._short_warning()
+
+    def _short_warning(self):
+        short = [
+            "%s: %s / %s %s" % (rec.product_id.display_name, rec.held_qty, rec.remaining_qty, rec.product_uom.name)
+            for rec in self
+            if float_compare(rec.held_qty, rec.remaining_qty, precision_rounding=rec.product_uom.rounding) < 0
+        ]
+        if not short:
+            return False
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Booked, but not all stock is held yet"),
+                "message": _("Held / booked: %s. The rest is taken when the goods come in.", ", ".join(short)),
+                "type": "warning",
+                "sticky": True,
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
+        }
 
     def _resize_hold(self):
         """Make the hold match the remaining quantity; cancel it when nothing remains."""

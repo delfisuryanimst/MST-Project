@@ -13,6 +13,7 @@ ROLL_EVENTS = [
     ("epc", "EPC"),
     ("label", "Label"),
     ("kirim_customer", "Sent to Customer"),
+    ("batal", "QC Result Cancelled"),
 ]
 
 

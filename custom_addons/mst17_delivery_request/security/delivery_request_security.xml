@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_delivery_request" model="res.groups">
+        <field name="name">MST: Admin Sales / PPIC (Kiriman)</field>
+        <field name="comment">Boleh memberi Perintah Kirim (Qty Kirim, tanggal), Ubah Tanggal Kirim, Kembalikan baris
+            dan Pulihkan Kiriman di SO.</field>
+        <field name="users" eval="[(4, ref('base.user_admin'))]"/>
+    </record>
+</odoo>

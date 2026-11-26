@@ -37,7 +37,7 @@
                 <field name="journey_invoice_state" widget="badge"/>
                 <field name="journey_updated" optional="hide"/>
                 <button name="action_open_journey_order" type="object" icon="fa-external-link"
-                        title="Open Sales Order"/>
+                        title="Buka Sales Order"/>
             </tree>
         </field>
     </record>
@@ -68,7 +68,7 @@
                                     <span class="text-muted fw-normal"> · <field name="order_partner_id"/></span>
                                 </div>
                                 <span t-if="record.journey_shared.raw_value" class="badge rounded-pill bg-info text-white">
-                                    Shared Production
+                                    Produksi gabungan
                                 </span>
                                 <span t-elif="record.journey_conclusion.raw_value == 'ready'"
                                       class="badge rounded-pill bg-success text-white">
@@ -94,11 +94,11 @@
                                     <field name="journey_stage"/>
                                 </span>
                                 <span>
-                                    Remaining
+                                    Sisa
                                     <b><field name="journey_qty_remaining"/></b>
                                     <field name="product_uom"/>
                                     <t t-if="record.journey_short_qty.raw_value &gt; 0">
-                                        (missing <b><field name="journey_short_qty"/></b>)
+                                        (kurang <b><field name="journey_short_qty"/></b>)
                                     </t>
                                 </span>
                             </div>
@@ -108,11 +108,11 @@
                                       t-attf-class="#{record.journey_overdue.raw_value ? 'text-danger fw-bold' : 'text-muted'}">
                                     <i class="fa fa-truck me-1" title="Delivery Date" role="img"/>
                                     <field name="journey_delivery_date" widget="date"/>
-                                    <t t-if="record.journey_overdue.raw_value"> · Late</t>
+                                    <t t-if="record.journey_overdue.raw_value"> · Lewat</t>
                                 </span>
                                 <span t-if="record.journey_qc_age.raw_value &gt; 0"
                                       t-attf-class="#{record.journey_qc_warning.raw_value ? 'text-danger fw-bold' : 'text-muted'}">
-                                    <i class="fa fa-clock-o me-1" title="Days in QC" role="img"/>QC <field name="journey_qc_age"/> days
+                                    <i class="fa fa-clock-o me-1" title="Umur QC" role="img"/>QC <field name="journey_qc_age"/> hari
                                 </span>
                                 <span class="text-muted">
                                     <i class="fa fa-file-text-o me-1" title="Invoice" role="img"/><field name="journey_invoice_state"/>
@@ -136,22 +136,24 @@
                 <field name="product_id"/>
                 <field name="salesman_id"/>
                 <field name="journey_team_id"/>
-                <filter name="not_done" string="Not Done"
+                <filter name="not_done" string="Belum selesai"
                         domain="[('journey_stage', 'not in', ('done', 'cancel'))]"/>
                 <separator/>
-                <filter name="qc_warning" string="Waiting QC Too Long"
+                <filter name="qc_warning" string="QC &gt; 14 hari"
                         domain="[('journey_qc_warning', '=', True)]"/>
-                <filter name="late" string="Late"
+                <filter name="late" string="Lewat Delivery Date"
                         domain="[('journey_overdue', '=', True)]"/>
-                <filter name="shared" string="Shared Production"
+                <filter name="shared" string="Produksi gabungan"
                         domain="[('journey_shared', '=', True)]"/>
+                <filter name="booking_expiring" string="Booking hampir habis"
+                        domain="[('journey_booking_expiring', '=', True)]"/>
                 <group expand="0" string="Group By">
-                    <filter name="group_stage" string="Current Stage" context="{'group_by': 'journey_stage'}"/>
-                    <filter name="group_conclusion" string="Conclusion" context="{'group_by': 'journey_conclusion'}"/>
+                    <filter name="group_stage" string="Tahap sekarang" context="{'group_by': 'journey_stage'}"/>
+                    <filter name="group_conclusion" string="Kesimpulan" context="{'group_by': 'journey_conclusion'}"/>
                     <filter name="group_salesman" string="Salesperson" context="{'group_by': 'salesman_id'}"/>
                     <filter name="group_team" string="Sales Team" context="{'group_by': 'journey_team_id'}"/>
                     <filter name="group_customer" string="Customer" context="{'group_by': 'order_partner_id'}"/>
-                    <filter name="group_categ" string="Product Category" context="{'group_by': 'journey_categ_id'}"/>
+                    <filter name="group_categ" string="Kategori produk" context="{'group_by': 'journey_categ_id'}"/>
                 </group>
                 <searchpanel>
                     <field name="journey_stage" select="multi" enable_counters="1"/>
@@ -176,7 +178,7 @@
 
     <!-- Lets you update the status right away instead of waiting for the hourly cron. -->
     <record id="action_server_journey_refresh" model="ir.actions.server">
-        <field name="name">Update Journey</field>
+        <field name="name">Perbarui Journey</field>
         <field name="model_id" ref="sale.model_sale_order_line"/>
         <field name="binding_model_id" ref="sale.model_sale_order_line"/>
         <field name="binding_view_types">list</field>

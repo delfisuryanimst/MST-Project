@@ -59,6 +59,7 @@
                                     <field name="used_qty" sum="Total"/>
                                     <field name="released_qty" sum="Total"/>
                                     <field name="remaining_qty" sum="Total"/>
+                                    <field name="held_qty" sum="Total" optional="show"/>
                                 </tree>
                             </field>
                         </page>
@@ -154,6 +155,7 @@
                 <field name="used_qty" sum="Total"/>
                 <field name="released_qty" sum="Total"/>
                 <field name="remaining_qty" sum="Total"/>
+                <field name="held_qty" sum="Total" optional="show"/>
                 <field name="product_uom" groups="uom.group_uom"/>
                 <field name="state" widget="badge" decoration-success="state == 'booked'"
                        decoration-warning="state == 'to_approve'"/>

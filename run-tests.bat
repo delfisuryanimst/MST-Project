@@ -6,7 +6,7 @@ REM   run-tests.bat mst17_order_calculator   one module (or several, separated b
 setlocal enabledelayedexpansion
 cd /d C:\odoo-dev
 
-set MODULES=mst17_receipt_monitor,mst17_delivery_monitor,mst17_sales_delivery,mst17_order_calculator,mst17_sales_journey,mst17_stock_card,mst17_qc_roll,mst17_sample_request,mst17_sales_booking
+set MODULES=mst17_receipt_monitor,mst17_delivery_monitor,mst17_sales_delivery,mst17_order_calculator,mst17_sales_journey,mst17_stock_card,mst17_qc_roll,mst17_sample_request,mst17_sales_booking,mst17_blanket_order,mst17_delivery_request
 if not "%~1"=="" set MODULES=%~1
 set TAGS=
 for %%m in (%MODULES%) do set TAGS=!TAGS!,/%%m

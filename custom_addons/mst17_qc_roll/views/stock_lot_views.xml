@@ -20,6 +20,12 @@
                             <field name="mst_item_a_id" readonly="1"/>
                             <field name="mst_asi_name"/>
                         </group>
+                        <group string="Last Label">
+                            <field name="mst_label_qty"/>
+                            <field name="mst_label_lot_warna"/>
+                            <field name="mst_label_product_id"/>
+                            <field name="mst_need_reprint"/>
+                        </group>
                     </group>
                     <field name="mst_history_ids" readonly="1">
                         <tree>
@@ -46,6 +52,41 @@
                 <field name="mst_lot_warna" optional="show"/>
                 <field name="mst_origin_lot_id" optional="hide"/>
             </field>
+        </field>
+    </record>
+
+    <!-- FDD R-13: the rolls of a transfer whose label must be printed (again). -->
+    <record id="view_stock_lot_label_tree" model="ir.ui.view">
+        <field name="name">stock.lot.label.tree</field>
+        <field name="model">stock.lot</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0">
+                <header>
+                    <button name="action_mst_mark_printed" type="object" string="Mark Labels Printed"
+                            class="btn-primary"/>
+                </header>
+                <field name="name" string="ID Roll"/>
+                <field name="product_id"/>
+                <field name="mst_lot_warna"/>
+                <field name="product_qty" string="Qty Now"/>
+                <field name="mst_label_product_id" optional="show"/>
+                <field name="mst_label_lot_warna" optional="show"/>
+                <field name="mst_label_qty" optional="show"/>
+                <field name="mst_origin_lot_id" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_picking_form_inherit_qc_roll" model="ir.ui.view">
+        <field name="name">stock.picking.form.inherit.qc.roll</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_mst_roll_labels" type="object" class="oe_stat_button" icon="fa-tags"
+                        string="Labels to Print" invisible="state == 'draft'"/>
+            </div>
         </field>
     </record>
 </odoo>

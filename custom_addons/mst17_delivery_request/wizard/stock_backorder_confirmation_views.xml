@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_backorder_confirmation_delivery_request" model="ir.ui.view">
+        <field name="name">stock.backorder.confirmation.delivery.request</field>
+        <field name="model">stock.backorder.confirmation</field>
+        <field name="inherit_id" ref="stock.view_backorder_confirmation"/>
+        <field name="arch" type="xml">
+            <field name="pick_ids" position="after">
+                <field name="has_sale_delivery" invisible="1"/>
+            </field>
+            <button name="process_cancel_backorder" position="attributes">
+                <attribute name="invisible">show_transfers or has_sale_delivery</attribute>
+            </button>
+        </field>
+    </record>
+</odoo>

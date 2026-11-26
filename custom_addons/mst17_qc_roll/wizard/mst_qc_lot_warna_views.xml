@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mst_qc_lot_warna_form" model="ir.ui.view">
+        <field name="name">mst.qc.lot.warna.form</field>
+        <field name="model">mst.qc.lot.warna</field>
+        <field name="arch" type="xml">
+            <form string="Mass Lot Warna">
+                <p class="text-muted">
+                    Choose the Lot Warna, then scan or type the ID Rolls. A roll waiting in a Roll Inspection
+                    gets it as its result (written on Validate); any other roll is changed at once.
+                </p>
+                <group>
+                    <field name="lot_warna"/>
+                    <field name="roll_names" placeholder="R26-000123&#10;R26-000124"/>
+                    <field name="lot_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Apply" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_mst_qc_lot_warna" model="ir.actions.act_window">
+        <field name="name">Mass Lot Warna</field>
+        <field name="res_model">mst.qc.lot.warna</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>
