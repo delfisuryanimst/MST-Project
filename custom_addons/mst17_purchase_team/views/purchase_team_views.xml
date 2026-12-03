@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_purchase_team_list" model="ir.ui.view">
+        <field name="name">mst.purchase.team.list</field>
+        <field name="model">mst.purchase.team</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="user_ids" widget="many2many_tags"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_purchase_team_form" model="ir.ui.view">
+        <field name="name">mst.purchase.team.form</field>
+        <field name="model">mst.purchase.team</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <field name="active" invisible="1"/>
+                    <group>
+                        <field name="name"/>
+                        <field name="user_ids" widget="many2many_tags"/>
+                        <field name="partner_ids" widget="many2many_tags" domain="[('supplier_rank', '>', 0)]"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_purchase_team" model="ir.actions.act_window">
+        <field name="name">Purchase Teams</field>
+        <field name="res_model">mst.purchase.team</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <menuitem id="menu_purchase_team" name="Purchase Teams" parent="purchase.menu_purchase_config"
+              action="action_purchase_team" sequence="50"/>
+</odoo>

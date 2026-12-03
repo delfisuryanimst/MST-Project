@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_purchase_team_user,mst.purchase.team user,model_mst_purchase_team,purchase.group_purchase_user,1,0,0,0
+access_purchase_team_manager,mst.purchase.team manager,model_mst_purchase_team,purchase.group_purchase_manager,1,1,1,1
