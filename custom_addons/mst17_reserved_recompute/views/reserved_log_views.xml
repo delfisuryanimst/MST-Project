@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="reserved_log_tree" model="ir.ui.view">
+        <field name="name">x_reserved_log.tree</field>
+        <field name="model">x_reserved_log</field>
+        <field name="arch" type="xml">
+            <tree string="Reserved Recompute Log" create="0" edit="0">
+                <field name="x_batch" optional="hide"/>
+                <field name="x_status" widget="badge" decoration-info="x_status == 'preview'"
+                       decoration-success="x_status == 'applied'" decoration-muted="x_status == 'reverted'"/>
+                <field name="x_location_id"/>
+                <field name="x_product_id"/>
+                <field name="x_lot_id"/>
+                <field name="x_on_hand" sum="On Hand"/>
+                <field name="x_reserved_now"/>
+                <field name="x_reserved_new"/>
+                <field name="x_selisih" decoration-danger="x_selisih &lt; 0"/>
+                <field name="x_jenis" widget="badge" decoration-danger="x_jenis == 'minus'" decoration-warning="x_jenis == 'isi'"/>
+                <field name="x_dokumen"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="reserved_log_search" model="ir.ui.view">
+        <field name="name">x_reserved_log.search</field>
+        <field name="model">x_reserved_log</field>
+        <field name="arch" type="xml">
+            <search string="Reserved Recompute Log">
+                <field name="x_lot_id"/>
+                <field name="x_product_id"/>
+                <field name="x_location_id"/>
+                <field name="x_dokumen"/>
+                <field name="x_batch"/>
+                <filter name="f_preview" string="Preview" domain="[('x_status', '=', 'preview')]"/>
+                <filter name="f_applied" string="Applied" domain="[('x_status', '=', 'applied')]"/>
+                <filter name="f_reverted" string="Reverted" domain="[('x_status', '=', 'reverted')]"/>
+                <separator/>
+                <filter name="f_minus" string="Minus" domain="[('x_jenis', '=', 'minus')]"/>
+                <filter name="f_isi" string="0 to filled" domain="[('x_jenis', '=', 'isi')]"/>
+                <filter name="f_nol" string="Filled to 0" domain="[('x_jenis', '=', 'nol')]"/>
+                <filter name="g_jenis" string="Type" context="{'group_by': 'x_jenis'}"/>
+                <filter name="g_batch" string="Batch" context="{'group_by': 'x_batch'}"/>
+                <filter name="g_loc" string="Location" context="{'group_by': 'x_location_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_reserved_log" model="ir.actions.act_window">
+        <field name="name">Reserved Recompute Log</field>
+        <field name="res_model">x_reserved_log</field>
+        <field name="view_mode">tree</field>
+        <field name="context">{'search_default_g_batch': 1}</field>
+    </record>
+
+    <menuitem id="menu_reserved_log" name="Reserved Recompute Log" parent="stock.menu_warehouse_report"
+              action="action_reserved_log" groups="base.group_system" sequence="200"/>
+</odoo>
