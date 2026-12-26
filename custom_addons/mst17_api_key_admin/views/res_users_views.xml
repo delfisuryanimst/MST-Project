@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- .38: view x_users_api_key_admin_only (the API Keys block in My Profile > Account Security) -->
+    <record id="view_users_form_simple_modif_api_key_admin" model="ir.ui.view">
+        <field name="name">res.users.preferences.form.api.key.admin</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form_simple_modif"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='api_key_wizard']/../.." position="attributes">
+                <attribute name="groups">base.group_system</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>
