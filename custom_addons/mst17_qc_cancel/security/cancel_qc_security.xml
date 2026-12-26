@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: group 132 (__custom__.x_grup_cancel_qc) -->
+    <record id="group_cancel_qc" model="res.groups">
+        <field name="name">MST: Cancel QC</field>
+        <field name="comment">Can cancel a QC Check that is still To Do (Cancel QC button on the QC Check and on the roll in Detailed Operations).</field>
+    </record>
+</odoo>

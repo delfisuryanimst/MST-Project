@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cancel_qc_dialog,x_cancel_qc_dialog cancel qc,model_x_cancel_qc_dialog,group_cancel_qc,1,1,1,1

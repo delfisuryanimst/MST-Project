@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: views 3506 (form) and the x_sh_quality_check_line_cancel_* list/search views -->
+    <record id="sh_quality_check_line_form_cancel" model="ir.ui.view">
+        <field name="name">sh.quality.check.line.form.cancel</field>
+        <field name="model">sh.quality.check.line</field>
+        <field name="inherit_id" ref="tama_quality.sh_quality_checks_line_form_view"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_validate']" position="attributes">
+                <attribute name="invisible">quality_check_id or stage != 'draft' or x_cancelled</attribute>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <field name="x_cancelled" invisible="1"/>
+                <button name="action_x_cancel_qc_open" type="object" string="Cancel QC" class="btn-secondary"
+                        groups="mst17_qc_cancel.group_cancel_qc"
+                        invisible="x_cancelled or stage != 'draft' or pass_fail_type or not picking_id"/>
+            </xpath>
+            <!-- before button_box, else the ribbon renders at the bottom of the page -->
+            <xpath expr="//div[@name='button_box']" position="before">
+                <widget name="web_ribbon" title="Cancelled" bg_color="text-bg-danger" invisible="not x_cancelled"/>
+            </xpath>
+            <xpath expr="//h2" position="after">
+                <field name="x_cancel_reason" invisible="not x_cancelled"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sh_quality_check_tree_cancel" model="ir.ui.view">
+        <field name="name">sh.quality.check.tree.cancel</field>
+        <field name="model">sh.quality.check.line</field>
+        <field name="inherit_id" ref="tama_quality.sh_quality_check_tree_view"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//tree" position="attributes"><attribute name="decoration-muted">x_cancelled</attribute></xpath>
+            <field name="stage" position="after"><field name="x_cancelled" optional="show" readonly="1"/></field>
+        </field>
+    </record>
+
+    <record id="sh_quality_check_picking_tree_cancel" model="ir.ui.view">
+        <field name="name">sh.quality.check.picking.tree.cancel</field>
+        <field name="model">sh.quality.check.line</field>
+        <field name="inherit_id" ref="tama_quality.sh_quality_check_picking_tree_view"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//tree" position="attributes"><attribute name="decoration-muted">x_cancelled</attribute></xpath>
+            <field name="stage" position="after"><field name="x_cancelled" optional="show" readonly="1"/></field>
+        </field>
+    </record>
+
+    <record id="sh_quality_check_search_cancel" model="ir.ui.view">
+        <field name="name">sh.quality.check.search.cancel</field>
+        <field name="model">sh.quality.check.line</field>
+        <field name="inherit_id" ref="tama_quality.sh_quality_check_search_view"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <filter name="picking_filter" position="after">
+                <filter name="x_not_cancelled" string="Not Cancelled" domain="[('x_cancelled', '=', False)]"/>
+                <filter name="x_only_cancelled" string="Cancelled" domain="[('x_cancelled', '=', True)]"/>
+            </filter>
+        </field>
+    </record>
+</odoo>
