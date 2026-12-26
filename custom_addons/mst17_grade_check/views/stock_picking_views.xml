@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: view 3491 x_stock_picking_form_cek_grade. Validate keeps its own logic; it only gets an extra
+         invisible condition, and a grey look-alike (no action) explains why. -->
+    <record id="view_picking_form_grade_check" model="ir.ui.view">
+        <field name="name">stock.picking.form.grade.check</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="(//button[@name='button_validate'])[1]" position="attributes">
+                <attribute name="invisible" add="x_grade_mismatch" separator=" or "/>
+            </xpath>
+            <xpath expr="(//button[@name='button_validate'])[1]" position="after">
+                <a role="button" aria-disabled="true" class="btn btn-primary disabled" title="Grade total must equal Quantity: see the Operations tab"
+                      invisible="not x_grade_mismatch or state in ('draft', 'confirmed', 'done', 'cancel')">Validate</a>
+            </xpath>
+            <xpath expr="(//button[@name='button_validate'])[2]" position="attributes">
+                <attribute name="invisible" add="x_grade_mismatch" separator=" or "/>
+            </xpath>
+            <xpath expr="(//button[@name='button_validate'])[2]" position="after">
+                <a role="button" aria-disabled="true" class="btn btn-secondary disabled" title="Grade total must equal Quantity: see the Operations tab"
+                      invisible="not x_grade_mismatch or state in ('waiting', 'assigned', 'done', 'cancel')">Validate</a>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <field name="x_grade_mismatch" invisible="1"/>
+            </xpath>
+            <xpath expr="//field[@name='move_ids_without_package']" position="before">
+                <div class="alert alert-danger mb-2" role="alert" invisible="not x_grade_mismatch">
+                    <b>Grade total must equal Quantity.</b> Fix these lines to Validate:
+                    <field name="x_grade_mismatch_lines" readonly="1" nolabel="1"/>
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='move_ids_without_package']/tree/field[@name='qty_bs']" position="after">
+                <field name="x_grade_difference" optional="show" decoration-danger="x_grade_difference != 0"
+                       decoration-bf="x_grade_difference != 0" column_invisible="parent.picking_type_code != 'incoming'"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
