@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live (.38 dupp): __custom__.x_qc_roll_inspect / x_qc_roll_rolling / x_qc_roll_manager -->
+    <record id="group_qc_inspect" model="res.groups">
+        <field name="name">MST: QC Inspect</field>
+        <field name="comment">Inspect team: Start/Finish Inspect, Start/Finish Inspect+Rolling, Pause/Resume own work.</field>
+    </record>
+    <record id="group_qc_rolling" model="res.groups">
+        <field name="name">MST: QC Rolling</field>
+        <field name="comment">Rolling team: Start/Finish Rolling, Pause/Resume own work.</field>
+    </record>
+    <record id="group_qc_manager" model="res.groups">
+        <field name="name">MST: QC Manager</field>
+        <field name="comment">Head of QC: all buttons, finish or pause anyone's work, edit a locked document, Operator KPI.</field>
+    </record>
+
+    <record id="rule_activity_inspect" model="ir.rule">
+        <field name="name">QC Activity: Inspect team sees Inspect</field>
+        <field name="model_id" ref="model_x_qc_roll_activity"/>
+        <field name="domain_force">[('x_tahap', 'in', ['inspect', 'gabungan'])]</field>
+        <field name="groups" eval="[(4, ref('group_qc_inspect'))]"/>
+    </record>
+    <record id="rule_activity_rolling" model="ir.rule">
+        <field name="name">QC Activity: Rolling team sees Rolling</field>
+        <field name="model_id" ref="model_x_qc_roll_activity"/>
+        <field name="domain_force">[('x_tahap', 'in', ['rolling', 'gabungan'])]</field>
+        <field name="groups" eval="[(4, ref('group_qc_rolling'))]"/>
+    </record>
+    <record id="rule_activity_manager" model="ir.rule">
+        <field name="name">QC Activity: Manager sees all</field>
+        <field name="model_id" ref="model_x_qc_roll_activity"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_qc_manager')), (4, ref('base.group_system'))]"/>
+    </record>
+</odoo>

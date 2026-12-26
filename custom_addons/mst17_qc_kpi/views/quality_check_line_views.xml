@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live (.38 dupp): view 4555 x_sh_quality_check_line_form_process_tab -->
+    <record id="sh_quality_check_line_form_kpi" model="ir.ui.view">
+        <field name="name">sh.quality.check.line.form.qc.kpi</field>
+        <field name="model">sh.quality.check.line</field>
+        <field name="inherit_id" ref="tama_quality.sh_quality_checks_line_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='stage']" position="attributes">
+                <attribute name="invisible">x_flow != 'none' or x_flow_gab != 'none'</attribute>
+            </xpath>
+            <xpath expr="//header/field[@name='stage']" position="after">
+                <field name="x_flow" widget="statusbar" statusbar_visible="todo,rolling,pass" invisible="x_flow == 'none'"/>
+                <field name="x_flow_gab" widget="statusbar" statusbar_visible="todo,pass" invisible="x_flow_gab == 'none'"/>
+            </xpath>
+            <xpath expr="//sheet/h1" position="before">
+                <div class="mb-2" groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_rolling,mst17_qc_kpi.group_qc_manager">
+                    <field name="x_roll_type" widget="radio" options="{'horizontal': true}"
+                           readonly="x_cancelled or x_roll_state == 'na' or x_insp_state in ('berjalan', 'selesai')"/>
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='name'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='product_id'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or not is_quality_manager or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='lot_name'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or not is_quality_manager or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='qty_to_test'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or not is_quality_manager or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='uom_to_test_id'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='yard_asal'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='sh_Qc_point_id'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='qc_point_type'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='yard_counter_qty'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='measurement'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='uom_measure_id'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='attachment_ids'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='text_message'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='team_id'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='qc_users_id'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='lebar_inch'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='akumulasi_poin'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='nilai_grading'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='nilai_grading_after'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='description'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">x_locked</attribute>
+            </xpath>
+            <xpath expr="//field[@name='detail_ids'][not(ancestor::field)]" position="attributes">
+                <attribute name="readonly">stage != 'draft' or x_locked</attribute>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <field name="x_cancelled" invisible="1"/>
+                <field name="x_locked" invisible="1"/>
+                <field name="x_is_mgr" invisible="1"/>
+                <field name="x_roll_open" invisible="1"/>
+                <field name="x_roll_mine" invisible="1"/>
+                <field name="x_can_pause" invisible="1"/>
+                <field name="x_can_resume" invisible="1"/>
+                <field name="x_is_paused" invisible="1"/>
+                <button name="action_x_pause" type="object" string="Pause" icon="fa-pause"
+                        invisible="not x_can_pause" groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_rolling,mst17_qc_kpi.group_qc_manager"/>
+                <button name="action_x_resume" type="object" string="Resume" icon="fa-play" class="btn-warning"
+                        invisible="not x_can_resume" groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_rolling,mst17_qc_kpi.group_qc_manager"/>
+                <button name="action_x_start_inspect" type="object" string="Start Inspect" class="btn-primary"
+                        invisible="x_insp_state != 'antre' or stage != 'draft' or x_cancelled or not x_roll_type or x_roll_type == 'rr'"
+                        groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_manager"/>
+                <button name="action_x_start_inspect_rolling" type="object" string="Start Inspect+Rolling"
+                        invisible="x_insp_state != 'antre' or stage != 'draft' or x_cancelled or not x_roll_type or x_roll_type != 'rr'"
+                        groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_manager"/>
+                <button name="action_x_finish_inspect" type="object" string="Finish Inspect" class="btn-primary"
+                        invisible="x_insp_state != 'berjalan' or x_roll_state == 'na'"
+                        groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_manager"/>
+                <button name="action_x_finish_inspect" type="object" string="Finish Inspect+Rolling" class="btn-primary"
+                        invisible="x_insp_state != 'berjalan' or x_roll_state != 'na'"
+                        groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_manager"/>
+                <button name="action_x_start_rolling" type="object" string="Start Rolling" class="btn-primary"
+                        invisible="not x_roll_open or x_cancelled or not x_roll_type"
+                        groups="mst17_qc_kpi.group_qc_rolling,mst17_qc_kpi.group_qc_manager"/>
+                <button name="action_x_finish_rolling" type="object" string="Finish Rolling" class="btn-primary"
+                        invisible="x_roll_state != 'berjalan' or not (x_roll_mine or x_is_mgr)"
+                        groups="mst17_qc_kpi.group_qc_rolling,mst17_qc_kpi.group_qc_manager"/>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <notebook>
+                    <page string="Defects" name="x_defect_tab"/>
+                    <page string="Inspect &amp; Rolling" name="x_process_tab" groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_rolling,mst17_qc_kpi.group_qc_manager">
+                        <div class="alert alert-warning" role="alert" invisible="not x_is_paused">This work is paused. Click Resume to continue.</div>
+                        <field name="x_end_paused" invisible="1"/>
+                        <div class="alert alert-danger" role="alert" invisible="not x_end_paused">This work was finished while still paused, so it is NOT counted in KPI. Next time click Resume before Finish.</div>
+                        <group><field name="x_progress" string="Progress" widget="progressbar"/></group>
+                        <group>
+                            <group string="Inspect">
+                                <field name="x_insp_state" string="Status" widget="badge"/>
+                                <field name="x_insp_user" string="Operator"/>
+                                <field name="x_insp_start" string="Start"/>
+                                <field name="x_insp_end" string="End"/>
+                                <field name="x_insp_min" string="Duration (min)"/>
+                                <field name="x_insp_qty" string="Qty (yd)"/>
+                                <field name="x_insp_mph" string="Yards per Hour"/>
+                            </group>
+                            <group string="Rolling">
+                                <field name="x_roll_state" string="Status" widget="badge"/>
+                                <field name="x_roll_user" string="Operator"/>
+                                <field name="x_roll_start" string="Start"/>
+                                <field name="x_roll_end" string="End"/>
+                                <field name="x_roll_min" string="Duration (min)"/>
+                                <field name="x_roll_qty" string="Qty (yd)"/>
+                                <field name="x_roll_mph" string="Yards per Hour"/>
+                            </group>
+                        </group>
+                        <div class="alert alert-warning" role="alert" invisible="yard_counter_qty &gt; 0">Fill Yard Counter Qty. It is required to finish Inspect or Rolling and is the quantity (yards) used for operator performance.</div>
+                    </page>
+                    <page string="History" name="x_history_tab" groups="mst17_qc_kpi.group_qc_inspect,mst17_qc_kpi.group_qc_rolling,mst17_qc_kpi.group_qc_manager" invisible="not x_pause_ids and x_reset_count == 0">
+                        <separator string="Pause History" invisible="not x_pause_ids"/>
+                        <field name="x_pause_ids" nolabel="1" readonly="1" invisible="not x_pause_ids">
+                            <tree create="false" delete="false" decoration-muted="x_act_state == 'batal'" decoration-warning="not x_selesai">
+                                <field name="x_tahap" string="Stage"/>
+                                <field name="x_user_id" string="Paused By"/>
+                                <field name="x_mulai" string="Pause"/>
+                                <field name="x_selesai" string="Resume"/>
+                                <field name="x_durasi" string="Duration (min)" sum="Total"/>
+                                <field name="x_act_state" column_invisible="1"/>
+                            </tree>
+                        </field>
+                        <group string="Reset History" invisible="x_reset_count == 0">
+                            <group>
+                                <field name="x_reset_count"/>
+                                <field name="x_reset_by"/>
+                                <field name="x_reset_date"/>
+                            </group>
+                        </group>
+                        <field name="x_activity_ids" nolabel="1" readonly="1" invisible="x_reset_count == 0">
+                            <tree create="false" delete="false" decoration-muted="x_state == 'batal'">
+                                <field name="x_reset_no"/>
+                                <field name="x_tahap" string="Stage"/>
+                                <field name="x_user_id" string="Operator"/>
+                                <field name="x_tgl_mulai" string="Start"/>
+                                <field name="x_tgl_selesai" string="End"/>
+                                <field name="x_qty" string="Qty (yd)"/>
+                                <field name="x_state" string="Status" widget="badge"/>
+                                <field name="x_reset_by"/>
+                                <field name="x_reset_date"/>
+                            </tree>
+                        </field>
+                    </page>
+                </notebook>
+            </xpath>
+            <xpath expr="//page[@name='x_defect_tab']" position="inside">
+                <field name="detail_ids" position="move"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Live: view 4560 -->
+    <record id="sh_quality_check_tree_kpi" model="ir.ui.view">
+        <field name="name">sh.quality.check.tree.qc.kpi</field>
+        <field name="model">sh.quality.check.line</field>
+        <field name="inherit_id" ref="tama_quality.sh_quality_check_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="stage" position="after">
+                <field name="yard_counter_qty" string="Yard Counter Qty" readonly="1" optional="show"/>
+                <field name="x_insp_state" string="Inspect" widget="badge" optional="show"/>
+                <field name="x_roll_state" string="Rolling" widget="badge" optional="show"/>
+                <field name="x_progress" string="Progress" widget="progressbar" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- Live: view 4559 -->
+    <record id="sh_quality_check_search_kpi" model="ir.ui.view">
+        <field name="name">sh.quality.check.search.qc.kpi</field>
+        <field name="model">sh.quality.check.line</field>
+        <field name="inherit_id" ref="tama_quality.sh_quality_check_search_view"/>
+        <field name="arch" type="xml">
+            <filter name="picking_filter" position="after">
+                <separator/>
+                <filter name="x_q_inspect" string="Inspect Queue" domain="[('x_activity_ids', 'any', [('x_tahap', 'in', ['inspect', 'gabungan']), ('x_state', 'in', ['antre', 'berjalan'])])]"/>
+                <filter name="x_q_rolling" string="Rolling Queue" domain="[('x_activity_ids', 'any', [('x_tahap', '=', 'rolling'), ('x_state', 'in', ['antre', 'berjalan'])])]"/>
+                <separator/>
+                <filter name="x_running" string="Running" domain="[('x_activity_ids', 'any', [('x_state', '=', 'berjalan')])]"/>
+                <filter name="x_paused" string="Paused" domain="[('x_activity_ids', 'any', [('x_paused', '=', True)])]"/>
+            </filter>
+        </field>
+    </record>
+</odoo>

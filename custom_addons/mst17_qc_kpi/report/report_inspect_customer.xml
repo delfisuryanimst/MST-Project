@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: QWeb 3527 + report 1153 (not in the Print menu, opened from the Customer pop-up). Layout = CAB 3. -->
+    <record id="action_report_inspect_customer" model="ir.actions.report">
+        <field name="name">Laporan Inspect Customer</field>
+        <field name="model">sh.quality.check.line</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mst17_qc_kpi.report_inspect_customer</field>
+        <field name="print_report_name">'Laporan Inspect Customer'</field>
+    </record>
+
+    <template id="report_inspect_customer">
+        <t t-call="web.html_container"><t t-call="web.basic_layout">
+            <t t-set="docs" t-value="docs or docs.browse(line_ids or [])"/>
+            <t t-set="has_po" t-value="'purchase_ids_char' in docs.lot_id._fields"/>
+            <t t-foreach="docs.mapped('product_id')" t-as="prod">
+                <t t-set="lines" t-value="docs.filtered(lambda r: r.product_id == prod).sorted(key=lambda r: r.lot_id.name or '')"/>
+                <t t-set="dates" t-value="sorted(lines.filtered('check_date').mapped('check_date'))"/>
+                <div class="page" t-attf-style="font-size:11px;{{'page-break-before:always;' if not prod_first else ''}}">
+                    <h5 class="text-center fw-bold mb-3">LAPORAN INSPECTING KAIN</h5>
+                    <table class="table table-sm table-borderless mb-2" style="width:auto">
+                        <tr><td style="width:130px">TGL Inspect</td><td>: <t t-if="dates"><t t-esc="dates[0].strftime('%d/%m/%Y')"/><t t-if="dates[-1] != dates[0]"> - <t t-esc="dates[-1].strftime('%d/%m/%Y')"/></t></t></td></tr>
+                        <tr><td>Supplier</td><td>: <t t-esc="', '.join(lines.mapped('partner_id.name'))"/></td></tr>
+                        <tr><td>Customer</td><td>: <t t-esc="customer or ''"/></td></tr>
+                        <tr><td>ITEM NO</td><td>: <t t-esc="prod.default_code or ''"/></td></tr>
+                        <tr><td>Deskripsi</td><td>: <t t-esc="prod.name"/></td></tr>
+                        <tr><td>PO NO</td><td>: <t t-if="has_po" t-esc="', '.join(sorted(set(p for p in lines.mapped('lot_id.purchase_ids_char') if p)))"/></td></tr>
+                        <tr><td>NO. MC/Operator</td><td>: <t t-esc="', '.join(lines.mapped('qc_users_id.name'))"/></td></tr>
+                        <tr><td>Lebar Kain</td><td>: <t t-esc="', '.join('%g&quot;' % w for w in sorted(set(lines.mapped('lebar_inch'))) if w)"/></td></tr>
+                        <tr><td>LAIN - LAIN</td><td>: </td></tr>
+                    </table>
+                    <table class="table table-sm table-bordered text-center" style="font-size:10px">
+                        <thead>
+                            <tr class="fw-bold" style="background:#eee">
+                                <td>No Pcs</td><td>Yds/Mtr</td><td>Lot</td><td>Lebar (Inch)</td><td>Yard Ke</td><td>No Cacat</td>
+                                <td>Nilai Point</td><td>AKUM</td><td>TOTAL POINT 100/sq yard</td><td>Keterangan</td>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="lines" t-as="l">
+                                <t t-set="dets" t-value="l.detail_ids.sorted(key=lambda d: (d.yard_ke, d.id))"/>
+                                <tr t-if="not dets" style="border-top:2px solid #000">
+                                    <td t-esc="l.x_no_pcs"/><td t-esc="'%g' % l.yard_counter_qty"/><td t-esc="l.x_lot_no"/>
+                                    <td t-esc="'%g' % l.lebar_inch"/><td/><td/><td/><td>0</td>
+                                    <td t-esc="'%.2f' % l.nilai_grading"/><td class="text-start" t-esc="l.description or ''"/>
+                                </tr>
+                                <t t-foreach="dets" t-as="d">
+                                    <tr t-att-style="'border-top:2px solid #000' if d_first else None">
+                                        <t t-if="d_first">
+                                            <td t-esc="l.x_no_pcs"/><td t-esc="'%g' % l.yard_counter_qty"/><td t-esc="l.x_lot_no"/>
+                                            <td t-esc="'%g' % l.lebar_inch"/>
+                                        </t>
+                                        <t t-else=""><td/><td/><td/><td/></t>
+                                        <td t-esc="'%g' % d.yard_ke"/><td t-esc="'%g' % d.no_cacat"/><td t-esc="'%g' % d.nilai_poin"/>
+                                        <td t-esc="'%g' % sum(dets[:d_index + 1].mapped('nilai_poin'))"/>
+                                        <td><t t-if="d_first" t-esc="'%.2f' % l.nilai_grading"/></td>
+                                        <td class="text-start" t-esc="d.remarks or ''"/>
+                                    </tr>
+                                </t>
+                            </t>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+        </t></t>
+    </template>
+</odoo>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: model x_qc_print_customer, form 3539, server actions 1164 (print) / 1165 (Print menu) -->
+    <record id="qc_print_customer_form" model="ir.ui.view">
+        <field name="name">x_qc_print_customer.form</field>
+        <field name="model">x_qc_print_customer</field>
+        <field name="arch" type="xml">
+            <form string="Laporan Inspect Customer">
+                <group>
+                    <field name="x_partner_id" options="{'no_create': True, 'no_open': True}"/>
+                </group>
+                <field name="x_line_ids" invisible="1"/>
+                <footer>
+                    <button name="action_x_print" type="object" string="Print" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_qc_print_customer" model="ir.actions.act_window">
+        <field name="name">Laporan Inspect Customer</field>
+        <field name="res_model">x_qc_print_customer</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'default_x_line_ids': active_ids}</field>
+        <field name="binding_model_id" ref="tama_quality.model_sh_quality_check_line"/>
+        <field name="binding_type">report</field>
+    </record>
+</odoo>

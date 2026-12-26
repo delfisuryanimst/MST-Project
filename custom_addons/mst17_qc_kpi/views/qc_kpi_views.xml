@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="qc_roll_kpi_tree" model="ir.ui.view">
+        <field name="name">x_qc_roll_kpi.tree</field>
+        <field name="model">x_qc_roll_kpi</field>
+        <field name="arch" type="xml">
+            <tree string="Operator KPI" create="false" edit="false" delete="false">
+                <field name="x_user_id"/>
+                <field name="x_tahap" widget="badge"/>
+                <field name="x_mph" decoration-bf="1" decoration-success="x_mph &gt; 0"/>
+                <field name="x_qty" sum="Total"/>
+                <field name="x_jam" sum="Total"/>
+                <field name="x_roll" sum="Total"/>
+                <field name="x_tanggal"/>
+                <field name="x_periode"/>
+                <field name="x_antre_avg" optional="hide"/>
+                <field name="x_reject_pct" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="qc_roll_kpi_pivot" model="ir.ui.view">
+        <field name="name">x_qc_roll_kpi.pivot</field>
+        <field name="model">x_qc_roll_kpi</field>
+        <field name="arch" type="xml">
+            <pivot string="Operator KPI">
+                <field name="x_user_id" type="row"/>
+                <field name="x_tahap" type="col"/>
+                <field name="x_roll" type="measure"/>
+                <field name="x_qty" type="measure"/>
+                <field name="x_jam" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="qc_roll_kpi_search" model="ir.ui.view">
+        <field name="name">x_qc_roll_kpi.search</field>
+        <field name="model">x_qc_roll_kpi</field>
+        <field name="arch" type="xml">
+            <search string="Operator KPI">
+                <field name="x_user_id"/>
+                <filter name="p_harian" string="Daily" domain="[('x_periode', '=', 'harian')]"/>
+                <filter name="p_mingguan" string="Weekly" domain="[('x_periode', '=', 'mingguan')]"/>
+                <filter name="p_bulanan" string="Monthly" domain="[('x_periode', '=', 'bulanan')]"/>
+                <separator/>
+                <filter name="f_inspect" string="Inspect" domain="[('x_tahap', '=', 'inspect')]"/>
+                <filter name="f_rolling" string="Rolling" domain="[('x_tahap', '=', 'rolling')]"/>
+                <filter name="f_gabungan" string="Inspect+Rolling" domain="[('x_tahap', '=', 'gabungan')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_user" string="Operator" context="{'group_by': 'x_user_id'}"/>
+                    <filter name="g_tahap" string="Stage" context="{'group_by': 'x_tahap'}"/>
+                    <filter name="g_tgl" string="Period Start" context="{'group_by': 'x_tanggal:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_qc_roll_kpi" model="ir.actions.act_window">
+        <field name="name">QC Operator KPI</field>
+        <field name="res_model">x_qc_roll_kpi</field>
+        <field name="view_mode">tree,pivot</field>
+        <field name="search_view_id" ref="qc_roll_kpi_search"/>
+        <field name="context">{'search_default_p_bulanan': 1}</field>
+    </record>
+
+    <menuitem id="menu_qc_roll_kpi" name="QC Operator KPI" parent="tama_quality.quality_control_report_main_menu"
+              action="action_qc_roll_kpi" groups="group_qc_manager" sequence="90"/>
+    <menuitem id="menu_qc_recalculate_kpi" name="QC Recalculate KPI" parent="tama_quality.quality_control_report_main_menu"
+              action="action_recalculate_kpi" groups="group_qc_manager" sequence="92"/>
+</odoo>

@@ -1,0 +1,12 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_activity_system,x_qc_roll_activity system,model_x_qc_roll_activity,base.group_system,1,1,1,1
+access_activity_manager,x_qc_roll_activity manager,model_x_qc_roll_activity,group_qc_manager,1,1,1,1
+access_activity_inspect,x_qc_roll_activity inspect,model_x_qc_roll_activity,group_qc_inspect,1,1,0,0
+access_activity_rolling,x_qc_roll_activity rolling,model_x_qc_roll_activity,group_qc_rolling,1,1,0,0
+access_kpi_system,x_qc_roll_kpi system,model_x_qc_roll_kpi,base.group_system,1,1,1,1
+access_kpi_manager,x_qc_roll_kpi manager,model_x_qc_roll_kpi,group_qc_manager,1,0,0,0
+access_pause_system,x_qc_roll_pause system,model_x_qc_roll_pause,base.group_system,1,1,1,1
+access_pause_manager,x_qc_roll_pause manager,model_x_qc_roll_pause,group_qc_manager,1,0,0,0
+access_pause_inspect,x_qc_roll_pause inspect,model_x_qc_roll_pause,group_qc_inspect,1,0,0,0
+access_pause_rolling,x_qc_roll_pause rolling,model_x_qc_roll_pause,group_qc_rolling,1,0,0,0
+access_print_customer_user,x_qc_print_customer user,model_x_qc_print_customer,base.group_user,1,1,1,1
