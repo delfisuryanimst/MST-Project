@@ -478,7 +478,8 @@ class MstQcInspection(models.Model):
         self.ensure_one()
         rule = (self.company_id or self.env.company).mst_qty_adjust_valuation
         carry = "value" if rule == "carry" or not above_tolerance else "unit"
-        conversion = self._make_conversion(
+        # x_skip_lot_guard: mst17_lot_reserve_guard lets the correction through on a reserved roll
+        conversion = self.with_context(x_skip_lot_guard=True)._make_conversion(
             _("Qty Correction"), "qty_adjust", [(self.product_id, old_qty, self.lot_id)],
             [(self.product_id, new_qty, self.lot_id)], carry=carry)
         self.lot_id._roll_event("qty", old_qty, new_qty, conversion, self.reason)
