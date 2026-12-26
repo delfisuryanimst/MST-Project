@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: group 133 x_Physical Inventory Counter (__custom__.x_physical_inventory_counter) -->
+    <record id="group_physical_inventory_counter" model="res.groups">
+        <field name="name">MST: Physical Inventory Counter</field>
+        <field name="comment">Can type Counted Quantity and use Set / Clear in Physical Inventory.</field>
+    </record>
+</odoo>
