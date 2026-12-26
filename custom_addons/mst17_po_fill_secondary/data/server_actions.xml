@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live/.38: server action 3276 'x_Fill Secondary Unit', Action menu on PO list and form, no group -->
+    <record id="action_fill_secondary_unit" model="ir.actions.server">
+        <field name="name">Fill Secondary Unit</field>
+        <field name="model_id" ref="purchase.model_purchase_order"/>
+        <field name="binding_model_id" ref="purchase.model_purchase_order"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_fill_secondary_unit()</field>
+    </record>
+</odoo>
