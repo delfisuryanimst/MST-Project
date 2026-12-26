@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: view 4510 (inherits tama_purchase view; the field sits after property_purchase_currency_id) -->
+    <record id="view_partner_form_harga_valas" model="ir.ui.view">
+        <field name="name">res.partner.form.harga.valas</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="purchase.view_partner_property_form"/>
+        <field name="arch" type="xml">
+            <field name="property_purchase_currency_id" position="after">
+                <field name="x_pakai_harga_valas"/>
+                <field name="x_mata_uang_valas_id" invisible="not x_pakai_harga_valas" required="x_pakai_harga_valas"
+                       options="{'no_create': True, 'no_open': True}"/>
+            </field>
+        </field>
+    </record>
+</odoo>

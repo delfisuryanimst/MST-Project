@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: view 4511 -->
+    <record id="purchase_order_form_harga_valas" model="ir.ui.view">
+        <field name="name">purchase.order.form.harga.valas</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <field name="currency_id" position="after">
+                <field name="x_total_valas" invisible="not x_mata_uang_valas_id"/>
+                <field name="x_mata_uang_valas_id" invisible="not x_mata_uang_valas_id"/>
+            </field>
+            <xpath expr="//field[@name='order_line']/tree" position="inside">
+                <field name="x_mata_uang_valas_id" column_invisible="True"/>
+                <field name="x_harga_valas" column_invisible="not parent.x_mata_uang_valas_id"/>
+                <field name="x_subtotal_valas" column_invisible="not parent.x_mata_uang_valas_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Live: view 4513, action 1734, menu Purchase / Reporting / Harga Valas -->
+    <record id="purchase_order_line_tree_harga_valas" model="ir.ui.view">
+        <field name="name">purchase.order.line.tree.harga.valas</field>
+        <field name="model">purchase.order.line</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" default_order="date_order desc">
+                <field name="date_order"/>
+                <field name="order_id"/>
+                <field name="partner_id"/>
+                <field name="product_id"/>
+                <field name="product_qty"/>
+                <field name="x_mata_uang_valas_id"/>
+                <field name="x_harga_valas"/>
+                <field name="price_unit" string="Harga Rupiah"/>
+                <field name="x_rasio_valas"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_harga_valas" model="ir.actions.act_window">
+        <field name="name">Harga Valas</field>
+        <field name="res_model">purchase.order.line</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="purchase_order_line_tree_harga_valas"/>
+        <field name="domain">[('x_harga_valas', '!=', 0)]</field>
+        <field name="context">{'group_by': ['partner_id', 'product_id']}</field>
+    </record>
+
+    <menuitem id="menu_harga_valas" name="Harga Valas" parent="purchase.purchase_report_main"
+              action="action_harga_valas" sequence="10"/>
+</odoo>

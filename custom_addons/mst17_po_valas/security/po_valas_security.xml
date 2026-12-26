@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live (.38 dupp): group 183 'Purchase / Valas Price' (__custom__.group_183) -->
+    <record id="group_valas_price" model="res.groups">
+        <field name="name">Valas Price</field>
+        <field name="category_id" ref="base.module_category_inventory_purchase"/>
+        <field name="comment">Can run Set Valas Currency on older POs.</field>
+    </record>
+</odoo>

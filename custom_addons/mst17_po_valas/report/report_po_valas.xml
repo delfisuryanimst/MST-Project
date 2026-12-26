@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: QWeb 4512 + report 1733 (not in the Print menu; printed through 'Purchase Order - Valas').
+         Layout = live 'Purchase Order - Polos' (no company header). -->
+    <record id="action_report_po_valas" model="ir.actions.report">
+        <field name="name">Purchase Order - Valas</field>
+        <field name="model">purchase.order</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mst17_po_valas.report_po_valas</field>
+        <field name="print_report_name">'PO Valas - %s' % object.name</field>
+    </record>
+
+    <template id="report_po_valas">
+    <t t-call="web.html_container">
+        <t t-foreach="docs" t-as="o">
+            <t t-call="web.basic_layout">
+                <div class="page" style="padding-top: 25mm;">
+                    <h2 t-if="o.state in ('draft', 'sent')">Request for Quotation # <span t-field="o.name"/></h2>
+                    <h2 t-else="">Purchase Order # <span t-field="o.name"/></h2>
+                    <div style="width: 50%;">
+                        <div t-field="o.partner_id" t-options="{&quot;widget&quot;: &quot;contact&quot;, &quot;fields&quot;: [&quot;address&quot;, &quot;name&quot;, &quot;phone&quot;, &quot;vat&quot;], &quot;no_marker&quot;: True, &quot;phone_icons&quot;: True}"/>
+                    </div>
+                    <div class="mt-4 mb-4">
+                        <div t-if="o.user_id" style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Purchase Representative:</strong><br/><span t-field="o.user_id"/></div>
+                        <div t-if="o.partner_ref" style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Your Order Reference:</strong><br/><span t-field="o.partner_ref"/></div>
+                        <div t-if="o.state in ('purchase', 'done') and o.date_approve" style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Order Date:</strong><br/><span t-field="o.date_approve"/></div>
+                        <div t-elif="o.date_order" style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Order Deadline:</strong><br/><span t-field="o.date_order"/></div>
+                        <div style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Request Ship Date:</strong><br/><span t-field="o.date_planned"/></div>
+                        <div style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Currency:</strong><br/><span t-field="o.x_mata_uang_valas_id.name"/></div>
+                    </div>
+                    <table class="table table-sm table-bordered o_main_table mt-2">
+                        <thead style="display: table-row-group; white-space: nowrap;">
+                            <tr style="border-bottom: 2px solid black;">
+                                <th class="text-center">Description</th>
+                                <!--<th class="text-center">Date Req.</th>-->
+                                <th class="text-end">Qty</th>
+                                <th class="text-end">Unit Price</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="o.order_line" t-as="line">
+                                <tr t-if="line.display_type == 'line_section'" class="bg-200 fw-bold">
+                                    <td colspan="99"><span t-field="line.name"/></td>
+                                </tr>
+                                <tr t-elif="line.display_type == 'line_note'" class="fst-italic">
+                                    <td colspan="99"><span t-field="line.name"/></td>
+                                </tr>
+                                <tr t-else="">
+                                    <td><span t-field="line.name"/></td>
+                                    <!--<td class="text-center"><span t-field="line.date_planned"/></td>-->
+                                    <td class="text-end">
+                                        <span t-field="line.product_qty"/>
+                                        <span t-field="line.product_uom.name" groups="uom.group_uom"/>
+                                    </td>
+                                    <td class="text-end"><span t-field="line.x_harga_valas"/></td>
+                                    <td class="text-end"><span t-field="line.x_subtotal_valas"/></td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                    <div class="row justify-content-end">
+                        <div class="col-5">
+                            <table class="table table-sm table-bordered">
+                                <tr class="o_total" style="border-top: 2px solid black;">
+                                    <td><strong>Total</strong></td>
+                                    <td class="text-end"><strong t-field="o.x_total_valas"/></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                    <div t-if="o.notes" class="mt-4" t-field="o.notes"/>
+                </div>
+            </t>
+        </t>
+    </t>
+</template>
+</odoo>

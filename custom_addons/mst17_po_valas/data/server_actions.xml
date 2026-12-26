@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: 1747, in the Print menu; refuses local (Rupiah) POs -->
+    <record id="action_print_po_valas" model="ir.actions.server">
+        <field name="name">Purchase Order - Valas</field>
+        <field name="model_id" ref="purchase.model_purchase_order"/>
+        <field name="binding_model_id" ref="purchase.model_purchase_order"/>
+        <field name="binding_type">report</field>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_print_valas()</field>
+    </record>
+    <!-- Live: 2502, Action menu, group Valas Price -->
+    <record id="action_set_valas_currency" model="ir.actions.server">
+        <field name="name">Set Valas Currency</field>
+        <field name="model_id" ref="purchase.model_purchase_order"/>
+        <field name="binding_model_id" ref="purchase.model_purchase_order"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="groups_id" eval="[(4, ref('group_valas_price'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_set_valas_currency()</field>
+    </record>
+</odoo>
