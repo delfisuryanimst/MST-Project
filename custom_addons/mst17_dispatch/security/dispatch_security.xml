@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: __custom__.x_grup_admin_sales_ppic_kiriman -->
+    <record id="group_dispatch" model="res.groups">
+        <field name="name">MST: Dispatch</field>
+        <field name="comment">Dispatch team (PPIC and MD): Dispatch, fill Dispatch, Reschedule, Revert All and the ↺ line button on WH/OUT, WH/RES and WH/RTN.</field>
+    </record>
+</odoo>

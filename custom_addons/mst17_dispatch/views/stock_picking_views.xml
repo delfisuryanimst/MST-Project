@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- live views x_pecah_demand_picking_form + x_pecah_demand_pengaman_picking -->
+    <record id="view_picking_form_dispatch" model="ir.ui.view">
+        <field name="name">stock.picking.form.x_dispatch</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_x_dispatch_open" type="object" string="Dispatch" class="btn-primary"
+                        groups="mst17_dispatch.group_dispatch"
+                        invisible="not x_pakai_dispatch or state in ('draft', 'cancel', 'done') or x_status_kirim == 'perintah'"/>
+            </xpath>
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="x_pakai_dispatch" invisible="1"/>
+                <field name="x_sudah_disiapkan" invisible="1"/>
+                <field name="x_sudah_reschedule" invisible="1"/>
+                <label for="x_status_kirim" invisible="not x_pakai_dispatch"/>
+                <div class="o_row" invisible="not x_pakai_dispatch">
+                    <field name="x_status_kirim" widget="badge" readonly="1"
+                           decoration-success="x_status_kirim == 'perintah'" decoration-danger="x_status_kirim == 'cancel'"/>
+                    <button name="action_x_revert_all" type="object" string="Revert All" icon="fa-undo" class="btn-link p-0"
+                            groups="mst17_dispatch.group_dispatch" confirm="Revert all lines? Confirmed with warehouse?"
+                            invisible="x_status_kirim != 'perintah' or state in ('done', 'cancel') or x_sudah_disiapkan"/>
+                    <button name="action_x_revert_all_confirm" type="object" string="Revert All" icon="fa-undo"
+                            class="btn-link p-0 text-danger" groups="mst17_dispatch.group_dispatch"
+                            invisible="x_status_kirim != 'perintah' or state in ('done', 'cancel') or not x_sudah_disiapkan"/>
+                </div>
+                <field name="x_tgl_kirim_pertama" readonly="1" invisible="not x_sudah_reschedule"/>
+            </xpath>
+            <xpath expr="//field[@name='move_ids_without_package']" position="before">
+                <field name="sale_id" invisible="1"/>
+            </xpath>
+            <xpath expr="//field[@name='move_ids_without_package']" position="attributes">
+                <attribute name="options">{'create': [('sale_id', '=', False)], 'delete': [('sale_id', '=', False)]}</attribute>
+            </xpath>
+            <xpath expr="//field[@name='move_ids_without_package']/tree/field[@name='product_uom_qty']" position="after">
+                <field name="x_qty_kirim" groups="mst17_dispatch.group_dispatch" optional="show" invisible="state in ('done', 'cancel')"
+                       column_invisible="not parent.x_pakai_dispatch or parent.x_status_kirim == 'perintah' or parent.state in ('draft', 'done', 'cancel')"/>
+                <field name="x_qty_kirim" groups="!mst17_dispatch.group_dispatch" readonly="1" optional="show" invisible="state in ('done', 'cancel')"
+                       column_invisible="not parent.x_pakai_dispatch or parent.x_status_kirim == 'perintah' or parent.state in ('draft', 'done', 'cancel')"/>
+                <field name="picking_code" column_invisible="1"/>
+                <field name="x_sudah_disiapkan" column_invisible="1"/>
+                <button name="action_x_revert" type="object" icon="fa-undo" groups="mst17_dispatch.group_dispatch"
+                        title="Not dispatching: return this line to the source picking" confirm="Revert this line? Confirmed with warehouse?"
+                        invisible="state in ('done', 'cancel') or picking_code != 'outgoing' or parent.x_status_kirim != 'perintah' or x_sudah_disiapkan"/>
+                <button name="action_x_revert_confirm" type="object" icon="fa-undo" class="text-danger" groups="mst17_dispatch.group_dispatch"
+                        title="Not dispatching: return this line to the source picking (already prepared by the warehouse)"
+                        invisible="state in ('done', 'cancel') or picking_code != 'outgoing' or parent.x_status_kirim != 'perintah' or not x_sudah_disiapkan"/>
+            </xpath>
+            <xpath expr="//group[@name='other_infos']" position="inside">
+                <field name="x_perintah_kirim_dari_id" readonly="1" invisible="not x_perintah_kirim_dari_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_picking_tree_dispatch" model="ir.ui.view">
+        <field name="name">stock.picking.tree.x_dispatch</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.vpicktree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='scheduled_date']" position="before">
+                <field name="x_status_kirim" widget="badge" optional="show"
+                       decoration-success="x_status_kirim == 'perintah'" decoration-danger="x_status_kirim == 'cancel'"/>
+                <field name="x_tgl_kirim_pertama" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_picking_search_dispatch" model="ir.ui.view">
+        <field name="name">stock.picking.search.x_dispatch</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_internal_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='available']" position="before">
+                <filter name="x_perintah" string="Dispatched" domain="[('x_status_kirim', '=', 'perintah'), ('state', '!=', 'done')]"/>
+                <filter name="x_kirim_hari_ini" string="Dispatch Today" domain="[('x_status_kirim', '=', 'perintah'), ('state', '!=', 'done'), ('scheduled_date', '&gt;=', datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S')), ('scheduled_date', '&lt;', datetime.datetime.combine(context_today() + relativedelta(days=1), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S'))]"/>
+                <filter name="x_kirim_besok" string="Dispatch Tomorrow" domain="[('x_status_kirim', '=', 'perintah'), ('state', '!=', 'done'), ('scheduled_date', '&gt;=', datetime.datetime.combine(context_today() + relativedelta(days=1), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S')), ('scheduled_date', '&lt;', datetime.datetime.combine(context_today() + relativedelta(days=2), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S'))]"/>
+                <filter name="x_telat_kirim" string="Overdue Dispatch" domain="[('x_status_kirim', '=', 'perintah'), ('state', 'not in', ('done', 'cancel')), ('scheduled_date', '&lt;', datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S'))]"/>
+                <filter name="x_belum_perintah" string="Not Dispatched" domain="[('picking_type_id.sequence_code', 'in', ('OUT', 'RES', 'RTN')), ('picking_type_id.warehouse_id.code', '=', 'WH'), ('x_status_kirim', 'not in', ('perintah', 'cancel')), ('state', 'not in', ('done', 'cancel'))]"/>
+                <separator/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

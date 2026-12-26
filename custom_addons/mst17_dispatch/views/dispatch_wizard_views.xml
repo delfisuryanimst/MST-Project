@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="x_perintah_kirim_wiz_form" model="ir.ui.view">
+        <field name="name">x_perintah_kirim_wiz_form</field>
+        <field name="model">x_perintah_kirim_wiz</field>
+        <field name="arch" type="xml">
+            <form string="Dispatch Order">
+                <field name="x_picking_id" invisible="1"/>
+                <field name="x_mode" invisible="1"/>
+                <field name="x_group_id" invisible="1"/>
+                <field name="x_picking_type_id" invisible="1"/>
+                <field name="x_origin" invisible="1"/>
+                <field name="x_jml_wh_out_ada" invisible="1"/>
+                <field name="x_perlu_konfirmasi" invisible="1"/>
+                <field name="x_picking_state" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="not x_perlu_konfirmasi">
+                    <b>The chosen picking is already prepared by the warehouse</b> (Detailed Operations filled).
+                    Adding lines changes what they prepared. Please confirm with the warehouse team first.
+                </div>
+                <div class="alert alert-info" role="alert" invisible="x_mode != 'perintah' or x_picking_state == 'done'">
+                    Fill <b>Dispatch</b> on the lines to dispatch part of the order: those quantities are dispatched, the rest stays on this picking.
+                    If Dispatch is empty on all lines, <b>the whole picking is dispatched</b>.
+                </div>
+                <div class="alert alert-info" role="alert" invisible="x_mode != 'perintah' or x_picking_state != 'done'">
+                    This picking is already Done. Enter only the additional quantity for each product; the original picking stays Done and a new picking will be created.
+                </div>
+                <group string="Additional Quantities" invisible="x_mode != 'perintah' or x_picking_state != 'done'">
+                    <field name="x_extra_line_ids" nolabel="1">
+                        <tree editable="bottom" create="0" delete="0">
+                            <field name="x_product_id"/>
+                            <field name="x_demand_qty"/>
+                            <field name="x_qty_extra"/>
+                            <field name="x_product_uom_id" string="Unit"/>
+                            <field name="x_source_move_id" column_invisible="1"/>
+                        </tree>
+                    </field>
+                </group>
+                <group>
+                    <field name="x_kirim_ke" widget="radio"
+                           invisible="x_mode != 'perintah' or x_picking_state == 'done' or not x_jml_wh_out_ada"
+                           required="x_mode == 'perintah' and x_picking_state != 'done'"/>
+                    <field name="x_gabung_ke_id" invisible="x_mode != 'perintah' or x_kirim_ke != 'ada'"
+                           required="x_mode == 'perintah' and x_kirim_ke == 'ada'" options="{'no_create': True, 'no_open': True}"
+                           domain="[('picking_type_id', '=', x_picking_type_id), ('x_status_kirim', '=', 'perintah'), ('state', 'not in', ('done', 'cancel')), ('id', '!=', x_picking_id)] + ([('group_id', '=', x_group_id)] if x_group_id else [('group_id', '=', False), ('origin', '=', x_origin)])"/>
+                    <field name="x_gabung_jadwal" string="Scheduled Date" invisible="x_mode != 'perintah' or x_kirim_ke != 'ada' or not x_gabung_ke_id"/>
+                    <field name="x_tanggal" invisible="x_mode == 'perintah' and x_kirim_ke == 'ada'" required="x_mode == 'ubah' or x_kirim_ke != 'ada'"/>
+                    <field name="x_alasan" invisible="x_mode != 'ubah'" required="x_mode == 'ubah'"/>
+                    <field name="x_catatan" placeholder="optional, e.g. morning courier"/>
+                </group>
+                <footer>
+                    <button name="action_x_process" type="object" string="Process" class="btn-primary" invisible="x_perlu_konfirmasi"/>
+                    <button name="action_x_process_confirm" type="object" string="Process" class="btn-primary" invisible="not x_perlu_konfirmasi"/>
+                    <button special="cancel" string="Cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="x_dispatch_confirm_form" model="ir.ui.view">
+        <field name="name">x_dispatch_confirm_form</field>
+        <field name="model">x_dispatch_confirm</field>
+        <field name="arch" type="xml">
+            <form string="Revert">
+                <field name="x_wiz_id" invisible="1"/>
+                <field name="x_pesan" readonly="1" nolabel="1"/>
+                <footer>
+                    <button name="action_x_confirm" type="object" string="Revert" class="btn-danger" invisible="x_wiz_id"/>
+                    <button name="action_x_confirm" type="object" string="Process" class="btn-primary" invisible="not x_wiz_id"/>
+                    <button special="cancel" string="Cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

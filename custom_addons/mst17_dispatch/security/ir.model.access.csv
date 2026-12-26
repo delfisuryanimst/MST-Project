@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_x_perintah_kirim_wiz,x_perintah_kirim_wiz dispatch,model_x_perintah_kirim_wiz,group_dispatch,1,1,1,1
+access_x_dispatch_extra_line_wiz,x_dispatch_extra_line_wiz dispatch,model_x_dispatch_extra_line_wiz,group_dispatch,1,1,1,1
+access_x_dispatch_confirm,x_dispatch_confirm dispatch,model_x_dispatch_confirm,group_dispatch,1,1,1,1
