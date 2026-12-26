@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_root" name="Demand Planner" sequence="13" web_icon="mst17_demand_planner,static/description/icon.png"
+              groups="sales_team.group_sale_salesman"/>
+
+    <menuitem id="menu_planning" name="Planning" parent="menu_root" sequence="10"/>
+    <menuitem id="menu_target" name="Annual Group Target" parent="menu_planning" sequence="10" action="action_target"
+              groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_target_alloc" name="Target Allocation" parent="menu_planning" sequence="20" action="action_target_alloc"
+              groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_budget" name="Master Budget" parent="menu_planning" sequence="30" action="action_budget"/>
+    <menuitem id="menu_rolling" name="Rolling Forecast" parent="menu_planning" sequence="40" action="action_rolling"/>
+
+    <menuitem id="menu_monitoring" name="Monitoring" parent="menu_root" sequence="20"/>
+    <menuitem id="menu_perf_mtd" name="MTD / YTD Performance" parent="menu_monitoring" sequence="5" action="action_perf_mtd"/>
+    <menuitem id="menu_perf_pva" name="Plan vs Actual View" parent="menu_monitoring" sequence="10" action="action_perf_pva"/>
+    <menuitem id="menu_perf_customer" name="Customer Performance" parent="menu_monitoring" sequence="20" action="action_perf_customer"/>
+    <menuitem id="menu_perf_trend" name="Monthly Trend" parent="menu_monitoring" sequence="30" action="action_perf_trend"/>
+    <menuitem id="menu_recovery" name="GAP &amp; Recovery" parent="menu_monitoring" sequence="40" action="action_recovery"/>
+    <menuitem id="menu_risk" name="Profil Risiko" parent="menu_monitoring" sequence="50" action="action_risk"/>
+
+    <menuitem id="menu_revision_root" name="Revision" parent="menu_root" sequence="30"/>
+    <menuitem id="menu_revision" name="Demand Revision" parent="menu_revision_root" sequence="10" action="action_revision"/>
+    <menuitem id="menu_pica" name="PICA" parent="menu_revision_root" sequence="20" action="action_pica"/>
+
+    <menuitem id="menu_config" name="Configuration" parent="menu_root" sequence="90" groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_group" name="Demand Planner Group" parent="menu_config" sequence="10" action="action_group"/>
+    <menuitem id="menu_customer_pareto" name="Customer Pareto" parent="menu_config" sequence="20" action="action_customer_pareto"/>
+    <menuitem id="menu_product_pareto" name="Product Pareto" parent="menu_config" sequence="30" action="action_product_pareto"/>
+    <menuitem id="menu_product_map" name="Product Tag Mapping" parent="menu_config" sequence="40" action="action_product_map"/>
+    <menuitem id="menu_exclusion" name="Sumber Data &amp; Pengecualian" parent="menu_config" sequence="50" action="action_exclusion"/>
+    <menuitem id="menu_refresh" name="Refresh Actual" parent="menu_config" sequence="90" action="action_refresh_actual"/>
+</odoo>

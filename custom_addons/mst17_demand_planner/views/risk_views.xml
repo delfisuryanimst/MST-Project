@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="risk_view_tree" model="ir.ui.view">
+        <field name="name">mst.dp.risk.tree</field>
+        <field name="model">mst.dp.risk</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/><field name="user_id"/><field name="year" options="{'enable_formatting': False}"/><field name="month"/><field name="basis"/>
+                <field name="threshold"/><field name="green_count"/><field name="concentration" widget="percentage"/>
+            </tree>
+        </field>
+    </record>
+    <record id="risk_view_form" model="ir.ui.view">
+        <field name="name">mst.dp.risk.form</field>
+        <field name="model">mst.dp.risk</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_compute" type="object" string="Compute" class="btn-primary"/>
+                    <button name="action_open_matrix" type="object" string="Open Matrix" invisible="not line_ids"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="user_id"/><field name="year" options="{'enable_formatting': False}"/><field name="month"/>
+                            <field name="basis" widget="radio"/><field name="threshold" widget="radio"/>
+                        </group>
+                        <group>
+                            <field name="total"/><field name="green_count"/><field name="green_qty"/><field name="concentration" widget="percentage"/>
+                            <field name="h_min" widget="percentage"/><field name="v_min" widget="percentage"/>
+                        </group>
+                    </group>
+                    <field name="summary" nolabel="1"/>
+                    <notebook>
+                        <page string="Cells">
+                            <field name="line_ids" readonly="1">
+                                <tree decoration-success="green">
+                                    <field name="tag_id"/><field name="product_id"/><field name="qty" sum="Total"/>
+                                    <field name="h" widget="percentage"/><field name="v" widget="percentage"/><field name="green"/>
+                                    <field name="customer_pareto" optional="show"/><field name="product_pareto" optional="show"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">Horizontal = cell / product total (share of the product going to this customer). Vertical = cell / customer total (share of the customer's volume in this product). Green = both above the threshold.</div>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="risk_cell_view_pivot" model="ir.ui.view">
+        <field name="name">mst.dp.risk.cell.pivot</field>
+        <field name="model">mst.dp.risk.cell</field>
+        <field name="arch" type="xml">
+            <pivot string="Risk Matrix" disable_linking="1">
+                <field name="product_id" type="row"/><field name="tag_id" type="col"/><field name="qty" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="risk_cell_view_tree" model="ir.ui.view">
+        <field name="name">mst.dp.risk.cell.tree</field>
+        <field name="model">mst.dp.risk.cell</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="green">
+                <field name="tag_id"/><field name="product_id"/><field name="qty" sum="Total"/>
+                <field name="h" widget="percentage"/><field name="v" widget="percentage"/><field name="green"/>
+            </tree>
+        </field>
+    </record>
+    <record id="risk_cell_view_search" model="ir.ui.view">
+        <field name="name">mst.dp.risk.cell.search</field>
+        <field name="model">mst.dp.risk.cell</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="tag_id"/><field name="product_id"/>
+                <filter name="green" string="Green Cells" domain="[('green', '=', True)]"/>
+                <filter name="c_pareto" string="Pareto Customer" domain="[('customer_pareto', '=', 'pareto')]"/>
+                <filter name="p_pareto" string="Pareto Product" domain="[('product_pareto', '=', 'pareto')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_risk" model="ir.actions.act_window">
+        <field name="name">Profil Risiko</field>
+        <field name="res_model">mst.dp.risk</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+</odoo>

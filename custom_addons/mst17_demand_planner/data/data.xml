@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="seq_revision" model="ir.sequence">
+            <field name="name">Demand Revision</field>
+            <field name="code">mst.dp.revision</field>
+            <field name="padding">4</field>
+        </record>
+        <record id="seq_pica" model="ir.sequence">
+            <field name="name">Demand Planner PICA</field>
+            <field name="code">mst.dp.pica</field>
+            <field name="padding">4</field>
+        </record>
+        <record id="cron_refresh_actual" model="ir.cron">
+            <field name="name">Demand Planner: Refresh Actual</field>
+            <field name="model_id" ref="model_mst_dp_perf"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_refresh()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="numbercall">-1</field>
+            <field name="nextcall" eval="(DateTime.now() + timedelta(days=1)).strftime('%Y-%m-%d 18:00:00')"/>
+        </record>
+    </data>
+    <record id="action_refresh_actual" model="ir.actions.server">
+        <field name="name">Refresh Actual</field>
+        <field name="model_id" ref="model_mst_dp_perf"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_refresh_actual()</field>
+    </record>
+    <record id="action_create_pica" model="ir.actions.server">
+        <field name="name">Create PICA</field>
+        <field name="model_id" ref="model_mst_dp_recovery"/>
+        <field name="binding_model_id" ref="model_mst_dp_recovery"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="groups_id" eval="[(4, ref('sales_team.group_sale_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_create_pica()</field>
+    </record>
+</odoo>

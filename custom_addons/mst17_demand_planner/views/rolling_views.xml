@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rolling_view_tree" model="ir.ui.view">
+        <field name="name">mst.dp.rolling.tree</field>
+        <field name="model">mst.dp.rolling</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="state == 'approved'">
+                <field name="name"/><field name="year" options="{'enable_formatting': False}"/><field name="user_id"/><field name="period"/><field name="version"/>
+                <field name="total" sum="Total"/><field name="state" widget="badge" decoration-info="state == 'submitted'" decoration-success="state == 'approved'"/>
+            </tree>
+        </field>
+    </record>
+    <record id="rolling_view_form" model="ir.ui.view">
+        <field name="name">mst.dp.rolling.form</field>
+        <field name="model">mst.dp.rolling</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_copy_previous" type="object" string="Copy Previous Rolling" invisible="state != 'draft'"/>
+                    <button name="action_allocate_recovery" type="object" string="Allocate Recovery" invisible="state != 'draft'"/>
+                    <button name="action_submit" type="object" string="Submit" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary" invisible="state != 'submitted'" groups="sales_team.group_sale_manager"/>
+                    <button name="action_draft" type="object" string="Reset to Draft" invisible="state == 'draft'" groups="sales_team.group_sale_manager"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="New Rolling Forecast"/></h1></div>
+                    <group>
+                        <group><field name="year" options="{'enable_formatting': False}" readonly="state != 'draft'"/><field name="period" readonly="state != 'draft'"/><field name="version"/></group>
+                        <group>
+                            <field name="user_id" readonly="state != 'draft'"/><field name="team_id" readonly="state != 'draft'"/><field name="group_id" readonly="state != 'draft'"/>
+                            <field name="total"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Customer &amp; Product Forecast">
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <tree editable="bottom">
+                                    <field name="tag_id"/><field name="product_id" domain="[('group_id', '=', parent.group_id), ('year', '=', parent.year)]"/>
+                                    <field name="m01" sum="Total" readonly="parent.period &gt; '01'"/><field name="m02" sum="Total" readonly="parent.period &gt; '02'"/><field name="m03" sum="Total" readonly="parent.period &gt; '03'"/><field name="m04" sum="Total" readonly="parent.period &gt; '04'"/><field name="m05" sum="Total" readonly="parent.period &gt; '05'"/><field name="m06" sum="Total" readonly="parent.period &gt; '06'"/><field name="m07" sum="Total" readonly="parent.period &gt; '07'"/><field name="m08" sum="Total" readonly="parent.period &gt; '08'"/><field name="m09" sum="Total" readonly="parent.period &gt; '09'"/><field name="m10" sum="Total" readonly="parent.period &gt; '10'"/><field name="m11" sum="Total" readonly="parent.period &gt; '11'"/><field name="m12" sum="Total" readonly="parent.period &gt; '12'"/><field name="total" sum="Total"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">Months before the rolling month show Actual (filled by Copy Previous Rolling) and cannot be edited. Customer x Product must be in the Master Budget; new demand goes through Demand Revision.</div>
+                        </page>
+                        <page string="GAP Recovery">
+                            <field name="recovery_ids" readonly="state != 'draft'">
+                                <tree editable="bottom" create="0">
+                                    <field name="tag_id" readonly="1"/><field name="product_id" readonly="1"/>
+                                    <field name="budget_ytd" sum="Total"/><field name="actual_ytd" sum="Total"/>
+                                    <field name="gap" sum="Total" decoration-danger="gap &lt; 0"/>
+                                    <field name="rec1" sum="Total"/><field name="rec2" sum="Total"/>
+                                    <field name="remaining" sum="Total" decoration-danger="remaining &lt; 0" decoration-success="remaining &gt;= 0"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">Allocate Recovery lists Customer x Product below the Master Budget up to the month before this rolling, and splits the GAP over the rolling month (Month 1) and the next month (Month 2), on the same Customer x Product. Values can be changed.</div>
+                        </page>
+                        <page string="Notes"><field name="note"/></page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="rolling_view_search" model="ir.ui.view">
+        <field name="name">mst.dp.rolling.search</field>
+        <field name="model">mst.dp.rolling</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="user_id"/><field name="year"/><field name="period"/>
+                <filter name="mine" string="My Rolling" domain="[('user_id', '=', uid)]"/>
+                <filter name="submitted" string="To Approve" domain="[('state', '=', 'submitted')]"/>
+                <filter name="approved" string="Approved" domain="[('state', '=', 'approved')]"/>
+                <group>
+                    <filter name="g_user" string="Salesperson" context="{'group_by': 'user_id'}"/>
+                    <filter name="g_period" string="Rolling Version" context="{'group_by': 'period'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="recovery_view_tree" model="ir.ui.view">
+        <field name="name">mst.dp.recovery.tree</field>
+        <field name="model">mst.dp.recovery</field>
+        <field name="arch" type="xml">
+            <tree create="0">
+                <field name="rolling_id"/><field name="user_id"/><field name="tag_id"/><field name="product_id"/>
+                <field name="budget_ytd" sum="Total"/><field name="actual_ytd" sum="Total"/><field name="gap" sum="Total"/>
+                <field name="rec1" sum="Total"/><field name="rec2" sum="Total"/>
+                <field name="remaining" sum="Total" decoration-danger="remaining &lt; 0"/><field name="state" widget="badge"/>
+            </tree>
+        </field>
+    </record>
+    <record id="recovery_view_search" model="ir.ui.view">
+        <field name="name">mst.dp.recovery.search</field>
+        <field name="model">mst.dp.recovery</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="user_id"/><field name="tag_id"/><field name="product_id"/><field name="rolling_id"/>
+                <filter name="open" string="Not Fully Allocated" domain="[('remaining', '&lt;', 0)]"/>
+                <group>
+                    <filter name="g_rolling" string="Rolling Forecast" context="{'group_by': 'rolling_id'}"/>
+                    <filter name="g_user" string="Salesperson" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_rolling" model="ir.actions.act_window">
+        <field name="name">Rolling Forecast</field>
+        <field name="res_model">mst.dp.rolling</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_recovery" model="ir.actions.act_window">
+        <field name="name">GAP &amp; Recovery</field>
+        <field name="res_model">mst.dp.recovery</field>
+        <field name="view_mode">tree</field>
+        <field name="context">{'search_default_g_rolling': 1}</field>
+    </record>
+</odoo>

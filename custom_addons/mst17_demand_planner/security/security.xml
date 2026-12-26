@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_mst_dp_budget_own" model="ir.rule">
+        <field name="name">mst.dp.budget: own documents</field>
+        <field name="model_id" ref="model_mst_dp_budget"/>
+        <field name="domain_force">[('user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_budget_all" model="ir.rule">
+        <field name="name">mst.dp.budget: all documents</field>
+        <field name="model_id" ref="model_mst_dp_budget"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_budget_line_own" model="ir.rule">
+        <field name="name">mst.dp.budget.line: own documents</field>
+        <field name="model_id" ref="model_mst_dp_budget_line"/>
+        <field name="domain_force">[('budget_id.user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_budget_line_all" model="ir.rule">
+        <field name="name">mst.dp.budget.line: all documents</field>
+        <field name="model_id" ref="model_mst_dp_budget_line"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_perf_own" model="ir.rule">
+        <field name="name">mst.dp.perf: own documents</field>
+        <field name="model_id" ref="model_mst_dp_perf"/>
+        <field name="domain_force">[('user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_perf_all" model="ir.rule">
+        <field name="name">mst.dp.perf: all documents</field>
+        <field name="model_id" ref="model_mst_dp_perf"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_rolling_own" model="ir.rule">
+        <field name="name">mst.dp.rolling: own documents</field>
+        <field name="model_id" ref="model_mst_dp_rolling"/>
+        <field name="domain_force">[('user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_rolling_all" model="ir.rule">
+        <field name="name">mst.dp.rolling: all documents</field>
+        <field name="model_id" ref="model_mst_dp_rolling"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_rolling_line_own" model="ir.rule">
+        <field name="name">mst.dp.rolling.line: own documents</field>
+        <field name="model_id" ref="model_mst_dp_rolling_line"/>
+        <field name="domain_force">[('rolling_id.user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_rolling_line_all" model="ir.rule">
+        <field name="name">mst.dp.rolling.line: all documents</field>
+        <field name="model_id" ref="model_mst_dp_rolling_line"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_recovery_own" model="ir.rule">
+        <field name="name">mst.dp.recovery: own documents</field>
+        <field name="model_id" ref="model_mst_dp_recovery"/>
+        <field name="domain_force">[('rolling_id.user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_recovery_all" model="ir.rule">
+        <field name="name">mst.dp.recovery: all documents</field>
+        <field name="model_id" ref="model_mst_dp_recovery"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_revision_own" model="ir.rule">
+        <field name="name">mst.dp.revision: own documents</field>
+        <field name="model_id" ref="model_mst_dp_revision"/>
+        <field name="domain_force">[('user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_revision_all" model="ir.rule">
+        <field name="name">mst.dp.revision: all documents</field>
+        <field name="model_id" ref="model_mst_dp_revision"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_revision_line_own" model="ir.rule">
+        <field name="name">mst.dp.revision.line: own documents</field>
+        <field name="model_id" ref="model_mst_dp_revision_line"/>
+        <field name="domain_force">[('revision_id.user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_revision_line_all" model="ir.rule">
+        <field name="name">mst.dp.revision.line: all documents</field>
+        <field name="model_id" ref="model_mst_dp_revision_line"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_pica_own" model="ir.rule">
+        <field name="name">mst.dp.pica: own documents</field>
+        <field name="model_id" ref="model_mst_dp_pica"/>
+        <field name="domain_force">['|',('user_id','=',user.id),('pic_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_pica_all" model="ir.rule">
+        <field name="name">mst.dp.pica: all documents</field>
+        <field name="model_id" ref="model_mst_dp_pica"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_risk_own" model="ir.rule">
+        <field name="name">mst.dp.risk: own documents</field>
+        <field name="model_id" ref="model_mst_dp_risk"/>
+        <field name="domain_force">[('user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_risk_all" model="ir.rule">
+        <field name="name">mst.dp.risk: all documents</field>
+        <field name="model_id" ref="model_mst_dp_risk"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+    <record id="rule_mst_dp_risk_cell_own" model="ir.rule">
+        <field name="name">mst.dp.risk.cell: own documents</field>
+        <field name="model_id" ref="model_mst_dp_risk_cell"/>
+        <field name="domain_force">[('risk_id.user_id','=',user.id)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+    <record id="rule_mst_dp_risk_cell_all" model="ir.rule">
+        <field name="name">mst.dp.risk.cell: all documents</field>
+        <field name="model_id" ref="model_mst_dp_risk_cell"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+    </record>
+</odoo>

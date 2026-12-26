@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="budget_view_tree" model="ir.ui.view">
+        <field name="name">mst.dp.budget.tree</field>
+        <field name="model">mst.dp.budget</field>
+        <field name="arch" type="xml">
+            <tree decoration-muted="state == 'draft'" decoration-success="state == 'approved'">
+                <field name="name"/><field name="year" options="{'enable_formatting': False}"/><field name="group_id"/><field name="team_id"/><field name="user_id"/>
+                <field name="target" sum="Total"/><field name="state" widget="badge" decoration-info="state == 'submitted'" decoration-success="state == 'approved'"/>
+            </tree>
+        </field>
+    </record>
+    <record id="budget_view_form" model="ir.ui.view">
+        <field name="name">mst.dp.budget.form</field>
+        <field name="model">mst.dp.budget</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_submit" type="object" string="Submit" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary" invisible="state != 'submitted'" groups="sales_team.group_sale_manager"/>
+                    <button name="action_draft" type="object" string="Reset to Draft" invisible="state == 'draft'" groups="sales_team.group_sale_manager"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="New Master Budget"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="year" options="{'enable_formatting': False}" readonly="state != 'draft'"/><field name="group_id" readonly="state != 'draft'"/>
+                            <field name="team_id" readonly="state != 'draft'"/><field name="user_id" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="target" readonly="state != 'draft'"/><field name="total"/>
+                            <field name="unallocated" decoration-danger="unallocated != 0" decoration-success="unallocated == 0"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Customer &amp; Product Breakdown">
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <tree editable="bottom">
+                                    <field name="tag_id"/><field name="product_id" domain="[('group_id', '=', parent.group_id), ('year', '=', parent.year)]"/>
+                                    <field name="m01" sum="Total" optional="show"/><field name="m02" sum="Total" optional="show"/><field name="m03" sum="Total" optional="show"/><field name="m04" sum="Total" optional="show"/><field name="m05" sum="Total" optional="show"/><field name="m06" sum="Total" optional="show"/><field name="m07" sum="Total" optional="show"/><field name="m08" sum="Total" optional="show"/><field name="m09" sum="Total" optional="show"/><field name="m10" sum="Total" optional="show"/><field name="m11" sum="Total" optional="show"/><field name="m12" sum="Total" optional="show"/><field name="total" sum="Total"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">Unallocated Target = Assigned Annual Target minus all Customer x Product x 12 months. Submit needs it to be 0.</div>
+                        </page>
+                        <page string="Notes"><field name="note"/></page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="budget_view_search" model="ir.ui.view">
+        <field name="name">mst.dp.budget.search</field>
+        <field name="model">mst.dp.budget</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="user_id"/><field name="year"/><field name="group_id"/>
+                <filter name="mine" string="My Budgets" domain="[('user_id', '=', uid)]"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="submitted" string="To Approve" domain="[('state', '=', 'submitted')]"/>
+                <group>
+                    <filter name="g_year" string="Budget Year" context="{'group_by': 'year'}"/>
+                    <filter name="g_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_budget" model="ir.actions.act_window">
+        <field name="name">Master Budget</field>
+        <field name="res_model">mst.dp.budget</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+</odoo>

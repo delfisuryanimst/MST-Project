@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="target_view_tree" model="ir.ui.view">
+        <field name="name">mst.dp.target.tree</field>
+        <field name="model">mst.dp.target</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="state == 'locked'">
+                <field name="year" options="{'enable_formatting': False}"/><field name="group_id"/><field name="group_type"/><field name="manager_id"/>
+                <field name="amount" sum="Total"/><field name="state" widget="badge" decoration-success="state == 'locked'"/>
+            </tree>
+        </field>
+    </record>
+    <record id="target_view_form" model="ir.ui.view">
+        <field name="name">mst.dp.target.form</field>
+        <field name="model">mst.dp.target</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_load" type="object" string="Load Teams &amp; Salespeople" invisible="state != 'draft'"/>
+                    <button name="action_lock" type="object" string="Approve &amp; Lock" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_draft" type="object" string="Reset to Draft" invisible="state == 'draft'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="New Group Target"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="year" options="{'enable_formatting': False}" readonly="state != 'draft'"/><field name="group_id" readonly="state != 'draft'"/><field name="manager_id"/>
+                            <field name="amount" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="team_total"/><field name="user_total"/>
+                            <field name="balance" decoration-danger="balance != 0" decoration-success="balance == 0"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Sales Team Breakdown">
+                            <field name="team_line_ids" readonly="state != 'draft'">
+                                <tree editable="bottom">
+                                    <field name="team_id"/><field name="amount" sum="Total"/><field name="percent" widget="percentage"/>
+                                    <field name="user_total" decoration-danger="user_total != amount"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">Sales Teams come from the group. Approve &amp; Lock needs: team total = group target, and per team the individual total = team target.</div>
+                        </page>
+                        <page string="Individual Sales Breakdown">
+                            <field name="user_line_ids" readonly="state != 'draft'">
+                                <tree editable="bottom">
+                                    <field name="team_id"/><field name="user_id"/><field name="actual"/><field name="amount" sum="Total"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">On Approve &amp; Lock, each individual target is written to that salesperson's Master Budget (Assigned Annual Target).</div>
+                        </page>
+                        <page string="Notes"><field name="note"/></page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="target_view_search" model="ir.ui.view">
+        <field name="name">mst.dp.target.search</field>
+        <field name="model">mst.dp.target</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="group_id"/><field name="year"/>
+                <group><filter name="g_year" string="Budget Year" context="{'group_by': 'year'}"/></group>
+            </search>
+        </field>
+    </record>
+    <record id="action_target" model="ir.actions.act_window">
+        <field name="name">Annual Group Target</field>
+        <field name="res_model">mst.dp.target</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_target_alloc" model="ir.actions.act_window">
+        <field name="name">Target Allocation</field>
+        <field name="res_model">mst.dp.target</field>
+        <field name="view_mode">form,tree</field>
+        <field name="view_id" ref="target_view_form"/>
+    </record>
+</odoo>

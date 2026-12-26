@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="perf_view_pivot" model="ir.ui.view">
+        <field name="name">mst.dp.perf.pivot</field>
+        <field name="model">mst.dp.perf</field>
+        <field name="arch" type="xml">
+            <pivot string="Plan vs Actual" disable_linking="1">
+                <field name="product_id" type="row"/><field name="tag_id" type="col"/>
+                <field name="plan" type="measure"/><field name="actual" type="measure"/><field name="gap" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="perf_view_pivot_mtd" model="ir.ui.view">
+        <field name="name">mst.dp.perf.pivot_mtd</field>
+        <field name="model">mst.dp.perf</field>
+        <field name="arch" type="xml">
+            <pivot string="MTD / YTD Performance" disable_linking="1">
+                <field name="tag_id" type="row"/>
+                <field name="plan_rolling" type="measure"/><field name="actual" type="measure"/><field name="gap_rolling" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="perf_view_graph" model="ir.ui.view">
+        <field name="name">mst.dp.perf.graph</field>
+        <field name="model">mst.dp.perf</field>
+        <field name="arch" type="xml">
+            <graph string="Monthly Trend" type="bar">
+                <field name="date" interval="month"/><field name="actual" type="measure"/>
+            </graph>
+        </field>
+    </record>
+    <record id="perf_view_tree" model="ir.ui.view">
+        <field name="name">mst.dp.perf.tree</field>
+        <field name="model">mst.dp.perf</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="date"/><field name="user_id"/><field name="tag_id"/><field name="product_id"/>
+                <field name="plan" sum="Total"/><field name="plan_rolling" sum="Total"/><field name="actual" sum="Total"/>
+                <field name="gap" sum="Total" decoration-danger="gap &lt; 0"/><field name="gap_rolling" sum="Total" decoration-danger="gap_rolling &lt; 0"/>
+                <field name="rolling_ref" optional="show"/><field name="planned" optional="hide"/>
+                <field name="customer_pareto" optional="hide"/><field name="product_pareto" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+    <record id="perf_view_search" model="ir.ui.view">
+        <field name="name">mst.dp.perf.search</field>
+        <field name="model">mst.dp.perf</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="user_id"/><field name="tag_id"/><field name="product_id"/><field name="group_id"/>
+                <filter name="ytd" string="YTD (this month)" domain="[('year', '=', context_today().year), ('month', '&lt;=', context_today().month)]"/>
+                <filter name="mtd" string="MTD (this month)" domain="[('year', '=', context_today().year), ('month', '=', context_today().month)]"/>
+                <filter name="month" string="Month" date="date"/>
+                <separator/>
+                <filter name="planned" string="Planned" domain="[('planned', '=', True)]"/>
+                <filter name="unplanned" string="Unplanned" domain="[('planned', '=', False)]"/>
+                <separator/>
+                <filter name="c_pareto" string="Pareto Customer" domain="[('customer_pareto', '=', 'pareto')]"/>
+                <filter name="p_pareto" string="Pareto Product" domain="[('product_pareto', '=', 'pareto')]"/>
+                <group>
+                    <filter name="g_user" string="Salesperson" context="{'group_by': 'user_id'}"/>
+                    <filter name="g_tag" string="Customer" context="{'group_by': 'tag_id'}"/>
+                    <filter name="g_product" string="Product" context="{'group_by': 'product_id'}"/>
+                    <filter name="g_month" string="Month" context="{'group_by': 'date:month'}"/>
+                    <filter name="g_cp" string="Customer Pareto" context="{'group_by': 'customer_pareto'}"/>
+                    <filter name="g_pp" string="Product Pareto" context="{'group_by': 'product_pareto'}"/>
+                    <filter name="g_planned" string="Planned Product" context="{'group_by': 'planned'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_perf_pva" model="ir.actions.act_window">
+        <field name="name">Plan vs Actual</field>
+        <field name="res_model">mst.dp.perf</field>
+        <field name="view_mode">pivot,graph,tree</field>
+        <field name="context">{'search_default_ytd': 1}</field>
+        <field name="view_id" ref="perf_view_pivot"/>
+    </record>
+    <record id="action_perf_customer" model="ir.actions.act_window">
+        <field name="name">Customer Performance</field>
+        <field name="res_model">mst.dp.perf</field>
+        <field name="view_mode">pivot,tree</field>
+        <field name="context">{'search_default_ytd': 1, 'pivot_row_groupby': ['user_id', 'tag_id'], 'pivot_column_groupby': [], 'pivot_measures': ['plan', 'actual', 'gap']}</field>
+        <field name="view_id" ref="perf_view_pivot"/>
+    </record>
+    <record id="action_perf_trend" model="ir.actions.act_window">
+        <field name="name">Monthly Trend</field>
+        <field name="res_model">mst.dp.perf</field>
+        <field name="view_mode">graph,pivot</field>
+        <field name="context">{'graph_measure': 'actual', 'graph_groupbys': ['date:month'], 'pivot_row_groupby': ['date:month'], 'pivot_column_groupby': [], 'pivot_measures': ['plan', 'actual', 'gap']}</field>
+        <field name="view_id" ref="perf_view_graph"/>
+    </record>
+    <record id="action_perf_mtd" model="ir.actions.act_window">
+        <field name="name">MTD / YTD Performance</field>
+        <field name="res_model">mst.dp.perf</field>
+        <field name="view_mode">pivot,tree</field>
+        <field name="context">{'search_default_mtd': 1}</field>
+        <field name="view_id" ref="perf_view_pivot_mtd"/>
+    </record>
+</odoo>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="demo_group" model="mst.dp.group">
+        <field name="name">MST Internal</field>
+        <field name="code">MST-INT</field>
+        <field name="group_type">internal</field>
+        <field name="relationship">principal</field>
+        <field name="team_ids" eval="[(6, 0, [ref('sales_team.team_sales_department')])]"/>
+    </record>
+
+    <record id="demo_tag_brand_a" model="res.partner.category"><field name="name">Demo Brand A</field></record>
+    <record id="demo_tag_brand_b" model="res.partner.category"><field name="name">Demo Brand B</field></record>
+    <record id="demo_ptag_denim" model="product.tag"><field name="name">Demo Denim 01</field></record>
+    <record id="demo_ptag_twill" model="product.tag"><field name="name">Demo Twill 02</field></record>
+
+    <record id="demo_cp_a" model="mst.dp.customer.pareto">
+        <field name="sequence">1</field><field name="year" eval="DateTime.today().year"/>
+        <field name="user_id" ref="base.user_admin"/><field name="tag_id" ref="demo_tag_brand_a"/><field name="pareto_class">pareto</field>
+    </record>
+    <record id="demo_cp_b" model="mst.dp.customer.pareto">
+        <field name="sequence">2</field><field name="year" eval="DateTime.today().year"/>
+        <field name="user_id" ref="base.user_admin"/><field name="tag_id" ref="demo_tag_brand_b"/>
+    </record>
+    <record id="demo_pp_denim" model="mst.dp.product.pareto">
+        <field name="sequence">1</field><field name="year" eval="DateTime.today().year"/>
+        <field name="group_id" ref="demo_group"/><field name="name">Denim</field><field name="pareto_class">pareto</field>
+    </record>
+    <record id="demo_pp_twill" model="mst.dp.product.pareto">
+        <field name="sequence">2</field><field name="year" eval="DateTime.today().year"/>
+        <field name="group_id" ref="demo_group"/><field name="name">Twill</field>
+    </record>
+    <record id="demo_map_denim" model="mst.dp.product.map">
+        <field name="group_id" ref="demo_group"/><field name="tag_id" ref="demo_ptag_denim"/><field name="name">Denim</field>
+    </record>
+    <record id="demo_map_twill" model="mst.dp.product.map">
+        <field name="group_id" ref="demo_group"/><field name="tag_id" ref="demo_ptag_twill"/><field name="name">Twill</field>
+    </record>
+
+    <record id="demo_excl_others" model="mst.dp.exclusion">
+        <field name="rule_type">customer_tag</field><field name="value">Others</field><field name="name">Not a regular customer</field>
+    </record>
+    <record id="demo_excl_retur" model="mst.dp.exclusion">
+        <field name="rule_type">picking_note</field><field name="value">Retur Admin</field><field name="name">Admin return, not a real delivery</field>
+    </record>
+    <record id="demo_excl_sample" model="mst.dp.exclusion">
+        <field name="rule_type">picking_note</field><field name="value">INV - SAMPLE</field><field name="name">Sample, not a sale</field>
+    </record>
+
+    <record id="demo_budget" model="mst.dp.budget">
+        <field name="year" eval="DateTime.today().year"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="team_id" ref="sales_team.team_sales_department"/>
+        <field name="group_id" ref="demo_group"/>
+        <field name="target">12000</field>
+        <field name="line_ids" eval="[
+            (0, 0, {'tag_id': ref('demo_tag_brand_a'), 'product_id': ref('demo_pp_denim'),
+                    'm01': 500, 'm02': 500, 'm03': 500, 'm04': 500, 'm05': 500, 'm06': 500,
+                    'm07': 500, 'm08': 500, 'm09': 500, 'm10': 500, 'm11': 500, 'm12': 500}),
+            (0, 0, {'tag_id': ref('demo_tag_brand_b'), 'product_id': ref('demo_pp_twill'),
+                    'm01': 500, 'm02': 500, 'm03': 500, 'm04': 500, 'm05': 500, 'm06': 500,
+                    'm07': 500, 'm08': 500, 'm09': 500, 'm10': 500, 'm11': 500, 'm12': 500})]"/>
+        <field name="state">approved</field>
+    </record>
+</odoo>
