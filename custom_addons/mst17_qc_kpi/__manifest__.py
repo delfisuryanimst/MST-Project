@@ -1,6 +1,6 @@
 {
     "name": "MST QC Inspect & Rolling KPI",
-    "version": "17.0.1.0.0",
+    "version": "17.0.1.2.0",
     "summary": "Start/Finish/Pause for QC Inspect and Rolling on the QC document, yards per hour per operator, "
                "Laporan Inspect Customer PDF",
     "description": "Code version of the UI-built QC KPI on .38 (tama_master_dupp), same technical model and field names. "

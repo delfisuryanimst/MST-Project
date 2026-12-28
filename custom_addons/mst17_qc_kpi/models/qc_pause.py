@@ -16,6 +16,7 @@ class QcRollPause(models.Model):
     x_durasi = fields.Float('Duration (min)', compute='_compute_x_durasi', store=True)
     x_tahap = fields.Selection(related='x_activity_id.x_tahap', string='Stage')
     x_act_state = fields.Selection(related='x_activity_id.x_state', string='Activity Status')
+    x_reset_no = fields.Integer(related='x_activity_id.x_reset_no', string='Reset No')
 
     @api.depends('x_mulai', 'x_selesai')
     def _compute_x_durasi(self):

@@ -148,12 +148,13 @@
                         <separator string="Pause History" invisible="not x_pause_ids"/>
                         <field name="x_pause_ids" nolabel="1" readonly="1" invisible="not x_pause_ids">
                             <tree create="false" delete="false" decoration-muted="x_act_state == 'batal'" decoration-warning="not x_selesai">
+                                <field name="x_reset_no" string="Reset No"/>
                                 <field name="x_tahap" string="Stage"/>
                                 <field name="x_user_id" string="Paused By"/>
                                 <field name="x_mulai" string="Pause"/>
                                 <field name="x_selesai" string="Resume"/>
-                                <field name="x_durasi" string="Duration (min)" sum="Total"/>
-                                <field name="x_act_state" column_invisible="1"/>
+                                <field name="x_durasi" string="Duration (min)"/>
+                                <field name="x_act_state" string="Status" widget="badge" decoration-muted="x_act_state == 'batal'" decoration-success="x_act_state == 'selesai'" decoration-warning="x_act_state == 'berjalan'"/>
                             </tree>
                         </field>
                         <group string="Reset History" invisible="x_reset_count == 0">

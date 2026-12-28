@@ -146,6 +146,21 @@ class TestQcKpi(TransactionCase):
         self.assertIn('Reset #1', line.message_ids[0].body)
         self.assertFalse(self.Kpi.search([('x_user_id', '=', self.inspector.id)]), 'reset work drops out of KPI')
 
+    def test_08b_pause_history_after_reset(self):
+        line = self._line()
+        self._as(self.inspector, line).action_x_start_inspect()
+        self._as(self.inspector, line).action_x_pause()
+        self._as(self.inspector, line).action_x_resume()
+        line.yard_counter_qty = 80
+        self._as(self.inspector, line).action_x_finish_inspect()
+        line.action_validate()
+        line.action_reset_to_draft()
+        self._as(self.inspector, line).action_x_start_inspect()
+        self._as(self.inspector, line).action_x_pause()
+        old, new = line.x_pause_ids.sorted('id')
+        self.assertEqual((old.x_reset_no, old.x_act_state), (1, 'batal'))
+        self.assertEqual((new.x_reset_no, new.x_act_state), (0, 'berjalan'))
+
     def test_09_cancel_qc_cancels_work(self):
         line = self._line()
         line.x_cancelled = True

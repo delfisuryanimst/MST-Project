@@ -15,7 +15,7 @@ class QcRollActivity(models.Model):
 
     x_name = fields.Char('Name', compute='_compute_x_name', store=True)
     x_line_id = fields.Many2one('sh.quality.check.line', 'QC Document', required=True, ondelete='cascade', index=True)
-    x_lot_id = fields.Many2one('stock.lot', 'Lot', ondelete='restrict')
+    x_lot_id = fields.Many2one('stock.lot', 'Lot', ondelete='restrict', index=True)
     x_product_id = fields.Many2one(related='x_line_id.product_id', store=True, string='Product')
     x_uom_id = fields.Many2one('uom.uom', 'UoM', ondelete='set null')
     x_tahap = fields.Selection(TAHAP, 'Stage', required=True)
@@ -25,7 +25,7 @@ class QcRollActivity(models.Model):
     x_user_id = fields.Many2one('res.users', 'Operator', ondelete='set null', index=True)
     x_tgl_antre = fields.Datetime('Queued On')
     x_tgl_mulai = fields.Datetime('Start')
-    x_tgl_selesai = fields.Datetime('End')
+    x_tgl_selesai = fields.Datetime('End', index=True)
     x_qty = fields.Float('Qty (yd)')
     x_hasil = fields.Selection([('pass', 'Pass'), ('fail', 'Fail')], 'Result')
     x_antre = fields.Float('Waiting (min)', compute='_compute_x_antre', store=True)

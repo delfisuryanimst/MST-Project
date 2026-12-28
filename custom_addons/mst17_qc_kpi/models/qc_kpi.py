@@ -20,7 +20,7 @@ class QcRollKpi(models.Model):
     _order = 'x_tanggal desc, x_mph desc'
 
     x_name = fields.Char('Name', compute='_compute_x_name', store=True)
-    x_periode = fields.Selection([('harian', 'Daily'), ('mingguan', 'Weekly'), ('bulanan', 'Monthly')], 'Period', required=True)
+    x_periode = fields.Selection([('harian', 'Daily'), ('mingguan', 'Weekly'), ('bulanan', 'Monthly')], 'Period', required=True, index=True)
     x_tanggal = fields.Date('Period Start', required=True, index=True)
     x_tahap = fields.Selection(TAHAP, 'Stage', required=True)
     x_user_id = fields.Many2one('res.users', 'Operator', ondelete='set null', index=True)
