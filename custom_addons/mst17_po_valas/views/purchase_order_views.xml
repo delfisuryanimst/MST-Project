@@ -12,8 +12,8 @@
             </field>
             <xpath expr="//field[@name='order_line']/tree" position="inside">
                 <field name="x_valas_currency_id" column_invisible="True"/>
-                <field name="x_valas_price" column_invisible="not parent.x_valas_currency_id"/>
-                <field name="x_valas_subtotal" column_invisible="not parent.x_valas_currency_id"/>
+                <field name="x_valas_price" string="Valas Price" column_invisible="not parent.x_valas_currency_id"/>
+                <field name="x_valas_subtotal" string="Valas Subtotal" column_invisible="not parent.x_valas_currency_id"/>
             </xpath>
         </field>
     </record>
