@@ -12,26 +12,26 @@ class TestPoValas(TransactionCase):
         cls.usd = cls.env.ref('base.USD')
         cls.usd.active = True
         cls.import_vendor = cls.env['res.partner'].create({
-            'name': 'Valas Vendor', 'x_pakai_harga_valas': True, 'x_mata_uang_valas_id': cls.usd.id})
+            'name': 'Valas Vendor', 'x_is_valas_price': True, 'x_valas_currency_id': cls.usd.id})
         cls.local_vendor = cls.env['res.partner'].create({'name': 'Local Vendor'})
         cls.product = cls.env['product.product'].create({'name': 'Valas Fabric', 'type': 'consu'})
 
     def _po(self, vendor, qty=10, price=150000, valas=10):
         return self.env['purchase.order'].create({'partner_id': vendor.id, 'order_line': [(0, 0, {
-            'product_id': self.product.id, 'product_qty': qty, 'price_unit': price, 'x_harga_valas': valas})]})
+            'product_id': self.product.id, 'product_qty': qty, 'price_unit': price, 'x_valas_price': valas})]})
 
     def test_01_currency_from_vendor(self):
         po = self._po(self.import_vendor)
-        self.assertEqual(po.x_mata_uang_valas_id, self.usd)
-        self.assertFalse(self._po(self.local_vendor).x_mata_uang_valas_id)
+        self.assertEqual(po.x_valas_currency_id, self.usd)
+        self.assertFalse(self._po(self.local_vendor).x_valas_currency_id)
         contact = self.env['res.partner'].create({'name': 'Sales', 'parent_id': self.import_vendor.id})
-        self.assertEqual(self._po(contact).x_mata_uang_valas_id, self.usd, 'taken from the company of the contact')
+        self.assertEqual(self._po(contact).x_valas_currency_id, self.usd, 'taken from the company of the contact')
 
     def test_02_totals_and_ratio(self):
         po = self._po(self.import_vendor, qty=10, price=150000, valas=10)
         line = po.order_line
-        self.assertEqual(line.x_subtotal_valas, 100)
-        self.assertEqual(po.x_total_valas, 100)
+        self.assertEqual(line.x_valas_subtotal, 100)
+        self.assertEqual(po.x_valas_total, 100)
         self.assertEqual(line.x_rasio_valas, 15000)
 
     def test_03_print_valas(self):
@@ -47,11 +47,11 @@ class TestPoValas(TransactionCase):
     def test_04_set_valas_currency(self):
         user = new_test_user(self.env, 'valas_user', groups='base.group_user,purchase.group_purchase_user,mst17_po_valas.group_valas_price')
         old = self._po(self.import_vendor)
-        old.x_mata_uang_valas_id = False
+        old.x_valas_currency_id = False
         local = self._po(self.local_vendor)
         msg = (old | local).with_user(user).action_x_set_valas_currency()['params']['message']
-        self.assertEqual(old.x_mata_uang_valas_id, self.usd)
-        self.assertFalse(local.x_mata_uang_valas_id)
+        self.assertEqual(old.x_valas_currency_id, self.usd)
+        self.assertFalse(local.x_valas_currency_id)
         self.assertIn('1 PO diisi', msg)
         self.assertIn('vendor tidak dicentang', msg)
         other = new_test_user(self.env, 'valas_other', groups='base.group_user,purchase.group_purchase_user')

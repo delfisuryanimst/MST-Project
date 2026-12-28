@@ -7,8 +7,8 @@
         <field name="inherit_id" ref="purchase.view_partner_property_form"/>
         <field name="arch" type="xml">
             <field name="property_purchase_currency_id" position="after">
-                <field name="x_pakai_harga_valas"/>
-                <field name="x_mata_uang_valas_id" invisible="not x_pakai_harga_valas" required="x_pakai_harga_valas"
+                <field name="x_is_valas_price"/>
+                <field name="x_valas_currency_id" invisible="not x_is_valas_price" required="x_is_valas_price"
                        options="{'no_create': True, 'no_open': True}"/>
             </field>
         </field>

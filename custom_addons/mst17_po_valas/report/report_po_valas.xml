@@ -26,7 +26,7 @@
                         <div t-if="o.state in ('purchase', 'done') and o.date_approve" style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Order Date:</strong><br/><span t-field="o.date_approve"/></div>
                         <div t-elif="o.date_order" style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Order Deadline:</strong><br/><span t-field="o.date_order"/></div>
                         <div style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Request Ship Date:</strong><br/><span t-field="o.date_planned"/></div>
-                        <div style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Currency:</strong><br/><span t-field="o.x_mata_uang_valas_id.name"/></div>
+                        <div style="display: inline-block; vertical-align: top; margin-right: 40px;"><strong>Currency:</strong><br/><span t-field="o.x_valas_currency_id.name"/></div>
                     </div>
                     <table class="table table-sm table-bordered o_main_table mt-2">
                         <thead style="display: table-row-group; white-space: nowrap;">
@@ -53,8 +53,8 @@
                                         <span t-field="line.product_qty"/>
                                         <span t-field="line.product_uom.name" groups="uom.group_uom"/>
                                     </td>
-                                    <td class="text-end"><span t-field="line.x_harga_valas"/></td>
-                                    <td class="text-end"><span t-field="line.x_subtotal_valas"/></td>
+                                    <td class="text-end"><span t-field="line.x_valas_price"/></td>
+                                    <td class="text-end"><span t-field="line.x_valas_subtotal"/></td>
                                 </tr>
                             </t>
                         </tbody>
@@ -64,7 +64,7 @@
                             <table class="table table-sm table-bordered">
                                 <tr class="o_total" style="border-top: 2px solid black;">
                                     <td><strong>Total</strong></td>
-                                    <td class="text-end"><strong t-field="o.x_total_valas"/></td>
+                                    <td class="text-end"><strong t-field="o.x_valas_total"/></td>
                                 </tr>
                             </table>
                         </div>
