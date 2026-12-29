@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_x_partner_ageing_tree" model="ir.ui.view">
+        <field name="name">x_partner_ageing.tree</field>
+        <field name="model">x_partner_ageing</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="x_name"/>
+                <field name="x_jenis"/>
+                <field name="x_tanggal"/>
+                <field name="x_jumlah_partner"/>
+                <field name="x_jumlah"/>
+                <field name="x_total" sum="Total"/>
+                <field name="x_state" widget="badge" decoration-success="x_state == 'done'"/>
+                <field name="x_dihitung_at"/>
+                <field name="x_dihitung_by"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_partner_ageing_form" model="ir.ui.view">
+        <field name="name">x_partner_ageing.form</field>
+        <field name="model">x_partner_ageing</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_x_calculate" type="object" string="Calculate" class="btn-primary"/>
+                    <button name="action_x_lines" type="object" string="View Details" invisible="x_state != 'done'"/>
+                    <button name="action_x_summary" type="object" string="View Summary per Partner" invisible="x_state != 'done'"/>
+                    <field name="x_state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="x_name" readonly="1" placeholder="Filled automatically after Calculate"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="x_jenis" widget="radio" readonly="x_state == 'done'"/>
+                            <field name="x_tanggal" readonly="x_state == 'done'"/>
+                        </group>
+                        <group>
+                            <field name="x_jumlah_partner"/>
+                            <field name="x_jumlah"/>
+                            <field name="x_total"/>
+                            <field name="x_dihitung_at"/>
+                            <field name="x_dihitung_by"/>
+                        </group>
+                    </group>
+                    <field name="x_catatan" placeholder="Notes (optional)"/>
+                    <div class="text-muted small">Balance as of date = journal item amount minus payments / reconciliations up to that date. Age from Due Date: Not Due, 0-30 (up to 31 days), 31-60, 61-90, 91-120, 121-180, 180+. Results are stored; click Calculate again to refresh.</div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_x_partner_ageing_line_tree" model="ir.ui.view">
+        <field name="name">x_partner_ageing_line.tree</field>
+        <field name="model">x_partner_ageing_line</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="x_partner_id"/>
+                <field name="x_group_name" optional="show"/>
+                <field name="x_credit_limit" optional="show"/>
+                <field name="x_credit_remaining" optional="show"/>
+                <field name="x_contact_ref" optional="show"/>
+                <field name="x_user_id" optional="show"/>
+                <field name="x_team_id" optional="show"/>
+                <field name="x_name"/>
+                <field name="x_doc_date"/>
+                <field name="x_due_date"/>
+                <field name="x_hari" optional="hide"/>
+                <field name="x_amount" sum="Total"/>
+                <field name="x_b_not_due" sum="Total"/>
+                <field name="x_b_0_30" sum="Total"/>
+                <field name="x_b_31_60" sum="Total"/>
+                <field name="x_b_61_90" sum="Total"/>
+                <field name="x_b_91_120" sum="Total"/>
+                <field name="x_b_121_180" sum="Total"/>
+                <field name="x_b_180" sum="Total"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_partner_ageing_line_pivot" model="ir.ui.view">
+        <field name="name">x_partner_ageing_line.pivot</field>
+        <field name="model">x_partner_ageing_line</field>
+        <field name="arch" type="xml">
+            <pivot disable_linking="0">
+                <field name="x_partner_id" type="row"/>
+                <field name="x_amount" type="measure"/>
+                <field name="x_b_not_due" type="measure"/>
+                <field name="x_b_0_30" type="measure"/>
+                <field name="x_b_31_60" type="measure"/>
+                <field name="x_b_61_90" type="measure"/>
+                <field name="x_b_91_120" type="measure"/>
+                <field name="x_b_121_180" type="measure"/>
+                <field name="x_b_180" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_x_partner_ageing_line_search" model="ir.ui.view">
+        <field name="name">x_partner_ageing_line.search</field>
+        <field name="model">x_partner_ageing_line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_partner_id"/>
+                <field name="x_name"/>
+                <field name="x_user_id"/>
+                <field name="x_team_id"/>
+                <field name="x_group_name"/>
+                <filter name="ada" string="All" domain="[]"/>
+                <filter name="lewat" string="Overdue" domain="[('x_hari', '&gt;', 0)]"/>
+                <filter name="lewat90" string="Over 90 Days" domain="[('x_hari', '&gt;', 91)]"/>
+                <filter name="negatif" string="Negative Amount" domain="[('x_amount', '&lt;', 0)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_partner" string="Partner" context="{'group_by': 'x_partner_id'}"/>
+                    <filter name="g_sales" string="Sales Person" context="{'group_by': 'x_user_id'}"/>
+                    <filter name="g_team" string="Sales Team" context="{'group_by': 'x_team_id'}"/>
+                    <filter name="g_group" string="Group Name" context="{'group_by': 'x_group_name'}"/>
+                    <filter name="g_bucket" string="Age" context="{'group_by': 'x_bucket'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_x_partner_ageing_rekap_tree" model="ir.ui.view">
+        <field name="name">x_partner_ageing_rekap.tree</field>
+        <field name="model">x_partner_ageing_rekap</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="x_tanggal" optional="hide"/>
+                <field name="x_partner_id"/>
+                <field name="x_group_name"/>
+                <field name="x_credit_limit"/>
+                <field name="x_credit_remaining"/>
+                <field name="x_contact_ref"/>
+                <field name="x_user_id"/>
+                <field name="x_team_id"/>
+                <field name="x_jumlah_dok" optional="hide" sum="Total"/>
+                <field name="x_amount" sum="Total"/>
+                <field name="x_b_not_due" sum="Total"/>
+                <field name="x_b_0_30" sum="Total"/>
+                <field name="x_b_31_60" sum="Total"/>
+                <field name="x_b_61_90" sum="Total"/>
+                <field name="x_b_91_120" sum="Total"/>
+                <field name="x_b_121_180" sum="Total"/>
+                <field name="x_b_180" sum="Total"/>
+                <field name="x_overdue" optional="hide" sum="Total"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_partner_ageing_rekap_pivot" model="ir.ui.view">
+        <field name="name">x_partner_ageing_rekap.pivot</field>
+        <field name="model">x_partner_ageing_rekap</field>
+        <field name="arch" type="xml">
+            <pivot disable_linking="0">
+                <field name="x_team_id" type="row"/>
+                <field name="x_amount" type="measure"/>
+                <field name="x_b_not_due" type="measure"/>
+                <field name="x_b_0_30" type="measure"/>
+                <field name="x_b_31_60" type="measure"/>
+                <field name="x_b_61_90" type="measure"/>
+                <field name="x_b_91_120" type="measure"/>
+                <field name="x_b_121_180" type="measure"/>
+                <field name="x_b_180" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_x_partner_ageing_rekap_search" model="ir.ui.view">
+        <field name="name">x_partner_ageing_rekap.search</field>
+        <field name="model">x_partner_ageing_rekap</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_partner_id"/>
+                <field name="x_contact_ref"/>
+                <field name="x_user_id"/>
+                <field name="x_team_id"/>
+                <field name="x_group_name"/>
+                <filter name="overdue" string="Has Overdue" domain="[('x_overdue', '!=', 0)]"/>
+                <filter name="lewat90" string="Has 91+ Days" domain="['|', '|', ('x_b_91_120', '!=', 0), ('x_b_121_180', '!=', 0), ('x_b_180', '!=', 0)]"/>
+                <filter name="negatif" string="Negative Balance" domain="[('x_amount', '&lt;', 0)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_sales" string="Sales Person" context="{'group_by': 'x_user_id'}"/>
+                    <filter name="g_team" string="Sales Team" context="{'group_by': 'x_team_id'}"/>
+                    <filter name="g_group" string="Group Name" context="{'group_by': 'x_group_name'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_partner_ageing" model="ir.actions.act_window">
+        <field name="name">Partner Ageing (MST)</field>
+        <field name="res_model">x_partner_ageing</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html"><p>Create a new calculation: choose Receivable / Payable and As of Date, then click Calculate.</p></field>
+    </record>
+</odoo>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_partner_ageing" name="Partner Ageing (MST)" parent="account.menu_finance_reports" action="action_partner_ageing"
+              groups="account.group_account_invoice" sequence="31"/>
+</odoo>
