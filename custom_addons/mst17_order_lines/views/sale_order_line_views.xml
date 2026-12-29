@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="x_order_lines_kolom_mst" model="ir.ui.view">
+        <field name="name">x_order_lines_kolom_mst</field>
+        <field name="model">sale.order.line</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <tree string="Sales Order Lines" create="false">
+                <field name="currency_id" column_invisible="1"/>
+                <field name="order_id"/>
+                <field name="x_create_date_order" string="Quotation Date" optional="show"/>
+                <field name="x_date_order" string="Order Date" optional="show"/>
+                <field name="order_partner_id" string="Customer"/>
+                <field name="x_client_order_ref" string="Customer PO"/>
+                <field name="x_order_category" string="Order Category/Tags" optional="show"/>
+                <field name="warehouse_id" string="Count Warehouse" optional="show"/>
+                <field name="name" string="Description"/>
+                <field name="salesman_id" string="Salesperson"/>
+                <field name="product_uom_qty" string="Qty/Demand"/>
+                <field name="x_delivery_date_order" string="Req. Ship Date" optional="show"/>
+                <field name="qty_delivered" string="Delivery Qty"/>
+                <field name="x_qty_outstanding" string="Remaining Qty"/>
+                <field name="x_stock_on_hand" string="Stock on Warehouse" optional="show"/>
+                <field name="x_stock_on_qc" string="Stock on QC" optional="show"/>
+                <field name="x_stock_reserved_qc" string="Reserved on QC" optional="show"/>
+                <field name="x_ready_to_sell" string="Ready to Sell" optional="show"/>
+                <field name="price_unit" string="Unit Price" widget="monetary" optional="show"/>
+                <field name="qty_to_invoice" string="Quantity To Invoice" optional="hide"/>
+                <field name="qty_invoiced" string="Invoiced Qty" optional="show"/>
+                <field name="product_uom" string="Unit of Measure"/>
+                <field name="x_delivery_status" string="Delivery Status" optional="show"/>
+                <field name="invoice_status" string="Invoice Status" optional="show"/>
+                <field name="x_expected_arrival_date_2" string="Expected Arrival" optional="show"/>
+                <field name="x_vendor_status" string="Vendor Status" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_order_lines_team" model="ir.actions.act_window">
+        <field name="name">Sales Order Line (Team)</field>
+        <field name="res_model">sale.order.line</field>
+        <field name="view_mode">tree,pivot</field>
+        <field name="view_id" ref="x_order_lines_kolom_mst"/>
+        <field name="search_view_id" ref="sale.view_sales_order_line_filter"/>
+        <field name="domain">['&amp;', ('state', 'not in', ('draft', 'sent', 'cancel')), '|', ('order_id.team_id.member_ids', 'in', [uid]), ('order_id.user_id', '=', uid)]</field>
+        <field name="groups_id" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+    </record>
+
+    <record id="action_order_lines_admin" model="ir.actions.act_window">
+        <field name="name">Sales Order Line (Admin)</field>
+        <field name="res_model">sale.order.line</field>
+        <field name="view_mode">tree,pivot</field>
+        <field name="view_id" ref="x_order_lines_kolom_mst"/>
+        <field name="search_view_id" ref="sale.view_sales_order_line_filter"/>
+        <field name="domain">[('state', 'not in', ('draft', 'sent', 'cancel'))]</field>
+        <field name="groups_id" eval="[(4, ref('sales_team.group_sale_manager'))]"/>
+    </record>
+
+    <!-- Live has them in Sales > Reporting; standard Odoo shows that menu to managers only. -->
+    <menuitem id="menu_order_lines_team" name="Order Lines" parent="sale.sale_order_menu"
+              action="action_order_lines_team" groups="sales_team.group_sale_salesman" sequence="40"/>
+    <menuitem id="menu_order_lines_admin" name="Order Lines (Admin)" parent="sale.sale_order_menu"
+              action="action_order_lines_admin" groups="sales_team.group_sale_manager" sequence="41"/>
+</odoo>
