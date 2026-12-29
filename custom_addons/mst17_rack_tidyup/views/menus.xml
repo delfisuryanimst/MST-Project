@@ -4,6 +4,10 @@
         <field name="name">Rack Tidy-up: Dashboard</field>
         <field name="res_model">x_rapi_session</field>
         <field name="view_mode">kanban,tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No warehouse area yet.</p>
+            <p>A Koordinator Opname can add one with the menu Rack Tidy-up &gt; Load Bins.</p>
+        </field>
     </record>
     <record id="action_rack_plan" model="ir.actions.act_window">
         <field name="name">Rack Tidy-up: Scan Plan</field>
@@ -42,4 +46,5 @@
     <menuitem id="menu_rack_beam" name="Per Beam" parent="menu_rack_root" action="action_rack_beam" groups="stock.group_stock_user" sequence="2"/>
     <menuitem id="menu_rack_bin" name="Bins" parent="menu_rack_root" action="action_rack_bin" groups="stock.group_stock_user" sequence="3"/>
     <menuitem id="menu_rack_line" name="Rolls to Fix" parent="menu_rack_root" action="action_rack_line" groups="stock.group_stock_user" sequence="4"/>
+    <menuitem id="menu_rack_load" name="Load Bins" parent="menu_rack_root" action="action_rack_load" groups="mst17_stock_opname.group_opname_coordinator" sequence="9"/>
 </odoo>

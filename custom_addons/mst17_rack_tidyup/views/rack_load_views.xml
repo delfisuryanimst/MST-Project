@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_rack_load_form" model="ir.ui.view">
+        <field name="name">x_rapi_load.form</field>
+        <field name="model">x_rapi_load</field>
+        <field name="arch" type="xml">
+            <form string="Load Bins">
+                <p class="text-muted">Adds every bin of the warehouse area to the scan session. Bins that are already there stay as they are.</p>
+                <group>
+                    <field name="x_root_id" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="x_session" required="1"/>
+                </group>
+                <footer>
+                    <button name="action_x_load" type="object" string="Load Bins" class="btn-primary" data-hotkey="q"/>
+                    <button special="cancel" string="Cancel" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_rack_load" model="ir.actions.act_window">
+        <field name="name">Load Bins</field>
+        <field name="res_model">x_rapi_load</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

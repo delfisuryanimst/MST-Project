@@ -205,3 +205,38 @@ class TestRackTidyup(TransactionCase):
         self.bin1._x_refresh()
         self.assertEqual(self.bin1.x_gs_line_ids.x_name, 'OLD')
         self.assertFalse(self.bin1.x_line_ids)
+
+    def test_13_parse_bin_names(self):
+        expected = {
+            'A.R01.B02.C1': ('rack', 'A.R01', 'A.R01.B02', '0|A|001|002|C|1'),
+            'AU-01.2': ('au', 'AU', 'AU-01', '1|AU-01|002|000||0'),
+            'GBL-10': ('gbl', 'GBL', 'GBL-10', '2|GBL-10|000|000||0'),
+            'LORONG.A.R01-R02': ('corridor', 'LORONG', 'LORONG.A.R01-R02', '3|LORONG.A.R01-R02|000|000||0'),
+            'Zone 1': ('other', 'Other', 'Zone 1', '4|Zone 1|000|000||0')}
+        for name, values in expected.items():
+            vals = self.env['x_rapi_load']._x_parse(name)
+            self.assertEqual(tuple(vals[key] for key in ('x_jenis', 'x_rack', 'x_beam', 'x_sort')), values)
+
+    def test_14_load_bins(self):
+        Load, Bin = self.env['x_rapi_load'].with_user(self.coordinator), self.env['x_rapi_zone']
+        load = Load.create({'x_root_id': self.area.id})
+        self.assertRegex(load.x_session, r'^RAPI-RT0100/\d{4}-\d\d$')
+        load.action_x_load()
+        bins = Bin.search([('x_session', '=', load.x_session)])
+        self.assertEqual(bins.x_location_id, self.loc1 + self.loc2)  # not DICARI
+        self.assertEqual(set(bins.mapped('x_state')), {'todo'})
+        card = self.env['x_rapi_session'].search([('x_session', '=', load.x_session)])
+        self.assertEqual((card.x_name, card.x_root_id, card.x_n_bin), ('RT0100', self.area, 2))
+        self.env['stock.location'].create({'name': 'RT-3', 'location_id': self.area.id})
+        self.assertIn('1 bin(s) added, 2 already there', load.action_x_load()['params']['message'])
+        self.assertEqual(Bin.search_count([('x_session', '=', load.x_session)]), 3)
+        self.assertEqual(self.env['x_rapi_session'].search_count([('x_session', '=', load.x_session)]), 1)
+
+    def test_15_load_refused(self):
+        Load = self.env['x_rapi_load']
+        with self.assertRaises(UserError):  # no bins
+            Load.create({'x_root_id': self.loc1.id}).action_x_load()
+        with self.assertRaises(UserError):  # session of another area
+            Load.create({'x_root_id': self.area.location_id.id, 'x_session': 'RT'}).action_x_load()
+        with self.assertRaises(AccessError):
+            Load.with_user(self.stock_user).create({'x_root_id': self.area.id})

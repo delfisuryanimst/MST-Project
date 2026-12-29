@@ -5,3 +5,4 @@ access_x_rapi_line_user,x_rapi_line user,model_x_rapi_line,stock.group_stock_use
 access_x_rapi_line_coordinator,x_rapi_line coordinator,model_x_rapi_line,mst17_stock_opname.group_opname_coordinator,1,1,1,1
 access_x_rapi_session_user,x_rapi_session user,model_x_rapi_session,stock.group_stock_user,1,0,0,0
 access_x_rapi_session_coordinator,x_rapi_session coordinator,model_x_rapi_session,mst17_stock_opname.group_opname_coordinator,1,1,1,1
+access_x_rapi_load_coordinator,x_rapi_load coordinator,model_x_rapi_load,mst17_stock_opname.group_opname_coordinator,1,1,1,1
