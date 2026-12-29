@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="x_ticket_helpdesk_form_delivery_date" model="ir.ui.view">
+        <field name="name">x_ticket_helpdesk_form_delivery_date</field>
+        <field name="model">ticket.helpdesk</field>
+        <field name="inherit_id" ref="tama_helpdesk.ticket_helpdesk_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='move_id']" position="after">
+                <field name="x_invoice_delivery_date" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
