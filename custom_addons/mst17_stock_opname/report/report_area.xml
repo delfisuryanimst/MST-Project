@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+<!-- Odoo turns a double percent sign into one when it loads this file, so a literal one is written four times. -->
+<template id="report_area">
+<t t-call="web.html_container"><t t-foreach="docs" t-as="o"><t t-call="web.basic_layout"><div class="page" style="font-size:9pt;font-family:Arial,Helvetica,sans-serif;"><div style="font-size:10pt;font-weight:bold;" t-esc="o.env.company.name.upper()"/>
+<div style="border-bottom:2px solid #1565C0;padding-bottom:4px;">
+  <div style="font-size:15pt;font-weight:bold;color:#1565C0;">LAPORAN STOCK OPNAME PER AREA (SAPU RFID)</div>
+  <div>Sesi <b t-esc="o.x_name"/> · Dicetak <b t-esc="(datetime.datetime.utcnow() + datetime.timedelta(hours=7)).strftime('%d-%m-%Y %H:%M')"/> WIB</div>
+</div>
+<t t-set="SELK" t-value="dict(o.env['x_stock_opname_line'].fields_get(['x_kategori_tag'])['x_kategori_tag']['selection'])"/>
+<t t-set="BUKAN_MST" t-value="('titipan', 'terkirim')"/>
+<t t-set="kode_dari" t-value="lambda l: (l.x_ket_tag.split('[', 1)[1].split(']', 1)[0] if (l.x_ket_tag and '[' in l.x_ket_tag and ']' in l.x_ket_tag) else ((l.x_ket_tag.split('Lot ', 1)[1].split('.') + [''])[1] if (l.x_ket_tag and 'Lot ' in l.x_ket_tag) else ((l.x_lot_name or '').split('.') + [''])[1])).strip()"/>
+<t t-set="wib" t-value="lambda d: (d + datetime.timedelta(hours=7)).strftime('%d %b %Y %H:%M') if d else '-'"/>
+<t t-set="cut" t-value="o.x_tanggal"/>
+<t t-set="LOKS" t-value="o.env['x_stock_opname_lokasi'].sudo().search([('x_name','=',o.x_name)])"/>
+<t t-set="BUKA" t-value="LOKS.filtered(lambda k: k.x_state != 'selesai')"/>
+<t t-set="TOPS" t-value="[]"/>
+<t t-foreach="LOKS.mapped('x_location_id').sorted(lambda r: (len(r.parent_path or ''), r.complete_name))" t-as="r"><t t-if="not [1 for q in TOPS if (r.parent_path or '').startswith(q.parent_path or '-')]" t-set="_x" t-value="TOPS.append(r)"/></t>
+<t t-set="TOPMAP" t-value="{}"/>
+<t t-foreach="TOPS" t-as="tp"><t t-set="_x" t-value="TOPMAP.update(dict.fromkeys(o.env['stock.location'].sudo().with_context(active_test=False).search([('id','child_of',tp.id),('usage','=','internal')]).ids, tp))"/></t>
+<t t-set="SC" t-value="list(TOPMAP)"/>
+<t t-set="QL0" t-value="o.env['stock.quant'].sudo().search([('location_id','in',SC),('lot_id','!=',False),('quantity','!=',0)])"/>
+<t t-set="MLA" t-value="o.env['stock.move.line'].sudo().search([('state','=','done'),('date','&gt;=',cut),('lot_id','!=',False),'|',('location_id','in',SC),('location_dest_id','in',SC)], order='date desc, id desc') if cut else o.env['stock.move.line']"/>
+<t t-set="FIRST" t-value="dict((m.lot_id.id, m) for m in MLA)"/>
+<t t-set="QC" t-value="{}"/><t t-set="QREC" t-value="{}"/><t t-set="QLOC" t-value="{}"/>
+<t t-foreach="QL0" t-as="q"><t t-set="_x" t-value="QC.update({q.lot_id.id: QC.get(q.lot_id.id, 0.0) + q.quantity})"/><t t-set="_y" t-value="QREC.update({q.lot_id.id: (q.lot_id, q.product_id)})"/><t t-if="q.quantity &gt; 0" t-set="_z" t-value="QLOC.update({q.lot_id.id: q.location_id})"/></t>
+<t t-foreach="MLA" t-as="m"><t t-set="ins" t-value="m.location_dest_id.id in TOPMAP"/><t t-set="outs" t-value="m.location_id.id in TOPMAP"/><t t-if="ins != outs" t-set="_x" t-value="QC.update({m.lot_id.id: QC.get(m.lot_id.id, 0.0) + (m.quantity_product_uom if outs else -m.quantity_product_uom)})"/><t t-if="m.lot_id.id not in QREC" t-set="_y" t-value="QREC.update({m.lot_id.id: (m.lot_id, m.product_id)})"/></t>
+<t t-set="ODOO" t-value="{}"/>
+<t t-foreach="list(QC)" t-as="k"><t t-if="QC[k] &gt; 0.005"><t t-set="loc" t-value="FIRST[k].location_id if (k in FIRST and FIRST[k].location_id.id in TOPMAP) else QLOC.get(k)"/><t t-if="loc" t-set="_x" t-value="ODOO.update({k: (QREC[k][0], loc, QC[k], QREC[k][1])})"/></t></t>
+<t t-set="LL" t-value="o.env['x_stock_opname_line'].sudo().search([('x_name','=',o.x_name),('x_aktif','=',True)], order='id')"/>
+<t t-set="FOUND" t-value="set(l.x_lot_id.id for l in LL if l.x_lot_id and l.x_status not in ('tidak_terbaca', 'tidak_ditemukan'))"/>
+<t t-set="MISS" t-value="[v for k, v in ODOO.items() if k not in FOUND]"/>
+<t t-set="top_l" t-value="lambda l: TOPMAP.get(l.x_location_id.id) or TOPMAP.get(l.x_location_odoo_id.id) or TOPS[0]"/>
+<t t-set="SEEN" t-value="{}"/>
+<t t-foreach="LL.sorted(lambda l: (l.x_status == 'duplikat', l.id))" t-as="l"><t t-if="l.x_lot_id and l.x_lot_id.id not in ODOO and l.x_lot_id.id not in SEEN and l.x_status not in ('tidak_terbaca', 'tidak_ditemukan')" t-set="_x" t-value="SEEN.update({l.x_lot_id.id: l})"/></t>
+<t t-set="LBA" t-value="[]"/><t t-set="LBB" t-value="[]"/><t t-set="LTP" t-value="[]"/>
+<t t-foreach="list(SEEN.values())" t-as="l"><t t-set="pr" t-value="l.x_product_id or l.x_lot_id.product_id"/>
+<t t-if="l.x_kategori_tag in BUKAN_MST" t-set="_x" t-value="LTP.append((pr, l, top_l(l)))"/>
+<t t-elif="l.x_status == 'tidak_ada_stok'" t-set="_x" t-value="LBB.append((pr, False, l.x_qty_label or l.x_qty_count or l.x_qty_odoo or 0.0, l, top_l(l)))"/>
+<t t-else="" t-set="_x" t-value="LBA.append((l.x_lot_id, pr, l.x_qty_odoo or l.x_qty_count or 0.0, ('Masuk setelah cut-off: ' + FIRST[l.x_lot_id.id].reference + ' (' + wib(FIRST[l.x_lot_id.id].date) + ')') if (l.x_lot_id.id in FIRST and FIRST[l.x_lot_id.id].location_dest_id.id in TOPMAP and FIRST[l.x_lot_id.id].location_id.id not in TOPMAP) else ('Odoo: ' + (l.x_location_odoo_id.complete_name or '-')), top_l(l)))"/></t>
+<t t-set="TNL" t-value="LL.filtered(lambda l: not l.x_lot_id and l.x_status == 'tidak_ada_stok')"/>
+<t t-set="KODE" t-value="set(kode_dari(l) for l in TNL) - set([''])"/>
+<t t-set="PK" t-value="dict((p.default_code, p) for p in o.env['product.product'].sudo().with_context(active_test=False).search([('default_code','in',list(KODE))]))"/>
+<t t-foreach="TNL" t-as="l"><t t-set="pg" t-value="PK.get(kode_dari(l)) or l.x_product_id"/>
+<t t-if="l.x_kategori_tag in BUKAN_MST" t-set="_x" t-value="LTP.append((pg, l, top_l(l)))"/>
+<t t-else="" t-set="_x" t-value="LBB.append((pg, True, l.x_qty_label or l.x_qty_count or 0.0, l, top_l(l)))"/></t>
+<t t-set="n_gerak" t-value="len([k for k in FIRST if k in ODOO])"/>
+<div t-if="BUKA" style="margin:6px 0;padding:5px 8px;border:2px solid #C62828;background:#FDECEA;color:#C62828;font-weight:bold;">SESI BELUM SELESAI (<t t-esc="', '.join(BUKA.mapped('x_location_id.complete_name'))"/> belum ditutup) — ANGKA SEMENTARA, BUKAN HASIL AKHIR.
+<span style="font-weight:normal;color:#333;"> Hasil akhir: sapu ulang, Simpan &amp; kirim di semua HP, Koordinator Tutup Area, lalu cetak ulang.</span></div>
+<div style="margin:4px 0;padding:4px 8px;border:1px solid #1565C0;background:#E3EDF9;font-size:8pt;"><b>Acuan: stok Odoo per cut-off <t t-esc="wib(cut)"/> WIB.</b> Mutasi setelah cut-off tidak mengubah angka<t t-if="n_gerak"> (<t t-esc="n_gerak"/> roll bergerak setelah cut-off)</t>. Hasil sapu area dan cek per rak digabung per roll. Laporan per Area dan per Produk memakai aturan yang sama, sehingga totalnya sama.</div>
+<p t-if="not TOPS">Belum ada lokasi pada sesi ini.</p>
+<t t-foreach="TOPS" t-as="ar">
+<t t-set="ROWS" t-value="[v for v in ODOO.values() if TOPMAP.get(v[1].id) == ar]"/>
+<t t-set="MS" t-value="[v for v in MISS if TOPMAP.get(v[1].id) == ar]"/>
+<t t-set="A_" t-value="[t for t in LBA if t[4] == ar]"/>
+<t t-set="B_" t-value="[t for t in LBB if t[4] == ar]"/>
+<t t-set="P_" t-value="[t for t in LTP if t[2] == ar]"/>
+<t t-set="LAR" t-value="LL.filtered(lambda l: top_l(l) == ar)"/>
+<t t-set="n_odoo" t-value="len(ROWS)"/><t t-set="n_tt" t-value="len(MS)"/><t t-set="n_t" t-value="n_odoo - n_tt"/>
+<t t-set="n_rak" t-value="len(set(l.x_lot_id.id for l in LAR if l.x_mode != 'area' and l.x_lot_id and l.x_lot_id.id in ODOO))"/>
+<div style="margin:12px 0 4px;padding:3px 6px;background:#E3EDF9;border-left:4px solid #1565C0;font-weight:bold;">Area <t t-esc="ar.complete_name"/></div>
+<table style="width:100%;border-collapse:collapse;text-align:center;"><tr>
+  <td style="border:1px solid #bbb;padding:4px;"><div style="color:#555;font-size:8pt;">Roll Odoo (cut-off)</div><div style="font-size:13pt;font-weight:bold;" t-esc="'{:,}'.format(n_odoo)"/></td>
+  <td style="border:1px solid #bbb;padding:4px;"><div style="color:#555;font-size:8pt;">Ditemukan</div><div style="font-size:13pt;font-weight:bold;color:#2E7D32;" t-esc="'{:,}'.format(n_t)"/></td>
+  <td style="border:1px solid #bbb;padding:4px;"><div style="color:#555;font-size:8pt;">% ditemukan</div><div style="font-size:13pt;font-weight:bold;" t-esc="('%.1f%%%%' % (100.0 * n_t / n_odoo)) if n_odoo else '-'"/></td>
+  <td style="border:1px solid #bbb;padding:4px;background:#FDECEA;"><div style="color:#C62828;font-size:8pt;font-weight:bold;">KURANG (roll)</div><div style="font-size:13pt;font-weight:bold;color:#C62828;" t-esc="'{:,}'.format(n_tt)"/></td>
+  <td style="border:1px solid #bbb;padding:4px;background:#FFF3E0;"><div style="color:#E65100;font-size:8pt;font-weight:bold;">LEBIH A: Odoo di lokasi lain</div><div style="font-size:13pt;font-weight:bold;color:#E65100;" t-esc="len(A_)"/></td>
+  <td style="border:1px solid #bbb;padding:4px;background:#FFF3E0;"><div style="color:#E65100;font-size:8pt;font-weight:bold;">LEBIH B: tag tanpa stok</div><div style="font-size:13pt;font-weight:bold;color:#E65100;" t-esc="len(B_)"/></td>
+  <td style="border:1px solid #bbb;padding:4px;"><div style="color:#555;font-size:8pt;">Titipan / sudah terkirim (bukan stok MST)</div><div style="font-size:13pt;font-weight:bold;color:#555;" t-esc="len(P_)"/></td>
+</tr></table>
+<div style="font-size:7.5pt;color:#666;margin-top:2px;">Ditemukan = <t t-esc="'{:,}'.format(n_t)"/> roll (di antaranya <t t-esc="n_rak"/> roll dicek per rak). HP: <t t-esc="', '.join(sorted(set(LAR.filtered(lambda l: l.x_device).mapped('x_device'))))"/> · Bacaan ulang diabaikan: <t t-esc="len(LAR.filtered(lambda l: l.x_status == 'duplikat'))"/></div>
+<t t-set="zona_dari" t-value="lambda r: ('(' + ar.name + ' tanpa rak)') if r == ar else (r.location_id.name if r.location_id != ar else r.name.split('.')[0])"/>
+<t t-set="RAK" t-value="sorted(set(t[1] for t in ROWS), key=lambda r: r.complete_name)"/>
+<t t-set="ZONA" t-value="sorted(set(zona_dari(r) for r in RAK))"/>
+<div style="margin:8px 0 3px;font-weight:bold;">Per zona</div>
+<table style="width:100%;border-collapse:collapse;font-size:8.5pt;">
+<thead><tr style="background:#f0f0f0;"><th style="border:1px solid #999;padding:2px;">Zona</th><th style="border:1px solid #999;text-align:right;">Rak</th><th style="border:1px solid #999;text-align:right;">Roll Odoo</th><th style="border:1px solid #999;text-align:right;">Ditemukan</th><th style="border:1px solid #999;text-align:right;color:#C62828;">Kurang</th><th style="border:1px solid #999;text-align:right;">%</th></tr></thead>
+<tbody><t t-foreach="ZONA" t-as="z"><t t-set="nz" t-value="len([t for t in ROWS if zona_dari(t[1]) == z])"/><t t-set="b" t-value="len([t for t in MS if zona_dari(t[1]) == z])"/><tr>
+<td style="border:1px solid #999;padding:2px;font-weight:bold;" t-esc="z"/><td style="border:1px solid #999;text-align:right;" t-esc="len([r for r in RAK if zona_dari(r) == z])"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="nz"/><td style="border:1px solid #999;text-align:right;" t-esc="nz - b"/>
+<td t-attf-style="border:1px solid #999;text-align:right;#{'color:#C62828;font-weight:bold;' if b else ''}" t-esc="b"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="'%d%%%%' % (100.0 * (nz - b) / nz) if nz else '-'"/></tr></t>
+<tr style="font-weight:bold;background:#f7f7f7;"><td style="border:1px solid #999;padding:2px;">Total</td><td style="border:1px solid #999;text-align:right;" t-esc="len(RAK)"/><td style="border:1px solid #999;text-align:right;" t-esc="n_odoo"/><td style="border:1px solid #999;text-align:right;" t-esc="n_t"/><td style="border:1px solid #999;text-align:right;color:#C62828;" t-esc="n_tt"/><td style="border:1px solid #999;text-align:right;" t-esc="'%d%%%%' % (100.0 * n_t / n_odoo) if n_odoo else '-'"/></tr></tbody></table>
+<div style="margin:8px 0 3px;font-weight:bold;">Per rak / palet (lokasi per cut-off)</div>
+<table style="width:100%;border-collapse:collapse;font-size:8pt;">
+<thead><tr style="background:#f0f0f0;"><th style="border:1px solid #999;padding:2px;">Rak / palet</th><th style="border:1px solid #999;text-align:right;">Roll Odoo</th><th style="border:1px solid #999;text-align:right;">Ditemukan</th><th style="border:1px solid #999;text-align:right;">Kurang</th><th style="border:1px solid #999;text-align:right;">%</th><th style="border:1px solid #999;">Cek ulang</th></tr></thead>
+<tbody><t t-foreach="RAK" t-as="r"><t t-set="a" t-value="len([t for t in ROWS if t[1] == r])"/><t t-set="b" t-value="len([t for t in MS if t[1] == r])"/><tr>
+<td style="border:1px solid #999;padding:2px;" t-esc="r.complete_name.replace(ar.complete_name + '/', '') if r != ar else '(' + ar.name + ' tanpa rak)'"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="a"/><td style="border:1px solid #999;text-align:right;" t-esc="a - b"/>
+<td t-attf-style="border:1px solid #999;text-align:right;#{'color:#C62828;font-weight:bold;' if b else ''}" t-esc="b"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="'%d%%%%' % (100.0 * (a - b) / a) if a else '-'"/>
+<td style="border:1px solid #999;" t-esc="'Ya' if b else ''"/></tr></t></tbody></table>
+<div t-if="A_ or B_" style="margin:12px 0 4px;padding:6px 8px;border:2px solid #E65100;background:#FFF3E0;page-break-inside:avoid;">
+<div style="font-size:11pt;font-weight:bold;color:#E65100;">STOK LEBIH DI AREA — fisik terbaca di area ini, per cut-off Odoo tidak mencatatnya di area ini (<t t-esc="len(A_) + len(B_)"/>)</div>
+<t t-if="A_">
+<div style="margin:6px 0 3px;font-weight:bold;color:#E65100;">A. Lot terbaca, per cut-off Odoo mencatatnya di lokasi lain / baru masuk setelah cut-off (<t t-esc="len(A_)"/> roll)</div>
+<table style="width:100%;border-collapse:collapse;font-size:7.5pt;background:#fff;"><thead><tr style="background:#FFE0B2;"><th style="border:1px solid #bbb;">No</th><th style="border:1px solid #bbb;">Lot / Serial Number</th><th style="border:1px solid #bbb;">Produk</th><th style="border:1px solid #bbb;text-align:right;">Qty</th><th style="border:1px solid #bbb;">Sat</th><th style="border:1px solid #bbb;">Keterangan Odoo</th><th style="border:1px solid #bbb;">Cek</th></tr></thead>
+<tbody><t t-foreach="sorted(A_, key=lambda t: t[0].name or '')" t-as="t"><tr><td style="border:1px solid #bbb;" t-esc="t_index + 1"/><td style="border:1px solid #bbb;" t-esc="t[0].name"/><td style="border:1px solid #bbb;" t-esc="t[1].display_name"/><td style="border:1px solid #bbb;text-align:right;" t-esc="'{:,.2f}'.format(t[2])"/><td style="border:1px solid #bbb;" t-esc="t[1].uom_id.name"/><td style="border:1px solid #bbb;font-size:7pt;" t-esc="t[3].replace('WH/Stock/', '')"/><td style="border:1px solid #bbb;width:30px;"/></tr></t></tbody></table></t>
+<t t-if="B_">
+<t t-set="GRUP" t-value="sorted(set((t[0].id if t[0] else 0, t[1], t[3].x_kategori_tag or '') for t in B_))"/>
+<div style="margin:8px 0 3px;font-weight:bold;color:#E65100;">B. Tag terbaca tanpa stok Odoo (<t t-esc="len(B_)"/> tag), dikelompokkan per produk</div>
+<div style="margin:2px 0 4px;padding:3px 6px;border:1px solid #C62828;background:#fff;color:#C62828;font-weight:bold;">PERKIRAAN — untuk tag tanpa lot, produk ditebak dari keterangan / nomor lot pada tag. WAJIB CEK FISIK KE LAPANGAN sebelum dipakai untuk penyesuaian stok.</div>
+<table style="width:100%;border-collapse:collapse;font-size:7.5pt;background:#fff;"><thead><tr style="background:#FFE0B2;"><th style="border:1px solid #bbb;">Produk</th><th style="border:1px solid #bbb;">Dasar</th><th style="border:1px solid #bbb;">Kategori</th><th style="border:1px solid #bbb;text-align:right;">Tag</th><th style="border:1px solid #bbb;text-align:right;">Qty label</th><th style="border:1px solid #bbb;">Contoh keterangan / lot</th><th style="border:1px solid #bbb;">Cek fisik</th></tr></thead>
+<tbody><t t-foreach="GRUP" t-as="g"><t t-set="gl" t-value="[t for t in B_ if (t[0].id if t[0] else 0) == g[0] and t[1] == g[1] and (t[3].x_kategori_tag or '') == g[2]]"/><tr>
+<td style="border:1px solid #bbb;" t-esc="gl[0][0].display_name if gl[0][0] else '(produk tidak dapat ditebak)'"/><td t-attf-style="border:1px solid #bbb;#{'color:#C62828;font-weight:bold;' if g[1] else ''}" t-esc="'PERKIRAAN' if g[1] else 'Lot Odoo'"/><td style="border:1px solid #bbb;" t-esc="SELK.get(g[2], '(belum dikategorikan)') if g[2] else '(belum dikategorikan)'"/>
+<td style="border:1px solid #bbb;text-align:right;" t-esc="len(gl)"/><td style="border:1px solid #bbb;text-align:right;" t-esc="'{:,.2f}'.format(sum([t[2] for t in gl])) if sum([t[2] for t in gl]) else '-'"/>
+<td style="border:1px solid #bbb;font-size:7pt;" t-esc="(gl[0][3].x_ket_tag or gl[0][3].x_lot_name or gl[0][3].x_epc or '')[:90]"/><td style="border:1px solid #bbb;width:40px;"/></tr></t></tbody></table></t>
+</div>
+<t t-if="P_">
+<t t-set="KP" t-value="[((t[1].x_kategori_tag or ''), (t[1].x_ket_tag or '-')) for t in P_]"/>
+<t t-set="KET" t-value="sorted(set(KP), key=KP.count, reverse=True)"/>
+<div style="margin:10px 0 3px;font-weight:bold;color:#555;">Titipan customer / sudah terkirim di Odoo — fisik di area, bukan stok MST (<t t-esc="len(P_)"/> tag), keterangan terbanyak</div>
+<table style="width:100%;border-collapse:collapse;font-size:7.5pt;"><thead><tr style="background:#f3f3f3;"><th style="border:1px solid #bbb;">Kategori</th><th style="border:1px solid #bbb;">Keterangan (dokumen · customer · tanggal · produk)</th><th style="border:1px solid #bbb;text-align:right;">Tag</th></tr></thead>
+<tbody><t t-foreach="KET[:15]" t-as="kv"><tr><td style="border:1px solid #bbb;" t-esc="SELK.get(kv[0], '-')"/><td style="border:1px solid #bbb;" t-esc="kv[1]"/><td style="border:1px solid #bbb;text-align:right;" t-esc="KP.count(kv)"/></tr></t>
+<tr t-if="len(KET) &gt; 15"><td style="border:1px solid #bbb;" colspan="2"><i>Lainnya (<t t-esc="len(KET) - 15"/> keterangan)</i></td><td style="border:1px solid #bbb;text-align:right;" t-esc="len(P_) - sum([KP.count(kv) for kv in KET[:15]])"/></tr></tbody></table></t>
+<t t-if="MS">
+<div style="margin:10px 0 3px;font-weight:bold;color:#C62828;">KURANG: roll Odoo per cut-off tidak ditemukan (<t t-esc="n_tt"/> roll), urut per rak</div>
+<table style="width:100%;border-collapse:collapse;font-size:7.5pt;"><thead><tr style="background:#FDECEA;"><th style="border:1px solid #bbb;">No</th><th style="border:1px solid #bbb;">Rak (per cut-off)</th><th style="border:1px solid #bbb;">Lot / Serial Number</th><th style="border:1px solid #bbb;">Produk</th><th style="border:1px solid #bbb;text-align:right;">Qty</th><th style="border:1px solid #bbb;">Sat</th><th style="border:1px solid #bbb;">Mutasi setelah cut-off</th><th style="border:1px solid #bbb;">Cek</th></tr></thead>
+<tbody><t t-foreach="sorted(MS, key=lambda t: (t[1].complete_name, t[0].name or ''))" t-as="q"><tr><td style="border:1px solid #bbb;" t-esc="q_index + 1"/><td style="border:1px solid #bbb;" t-esc="q[1].name"/><td style="border:1px solid #bbb;" t-esc="q[0].name"/><td style="border:1px solid #bbb;" t-esc="q[3].display_name"/><td style="border:1px solid #bbb;text-align:right;" t-esc="'{:,.2f}'.format(q[2])"/><td style="border:1px solid #bbb;" t-esc="q[3].uom_id.name"/><td style="border:1px solid #bbb;font-size:7pt;" t-esc="(FIRST[q[0].id].reference + ' → ' + FIRST[q[0].id].location_dest_id.name) if q[0].id in FIRST else ''"/><td style="border:1px solid #bbb;width:30px;"/></tr></t></tbody></table></t>
+<t t-set="BX_" t-value="[t for t in B_ if t[1]]"/>
+<t t-if="BX_">
+<div style="margin:10px 0 3px;font-weight:bold;color:#E65100;">Lampiran: tag tanpa lot / tanpa stok Odoo (<t t-esc="len(BX_)"/> tag) — produk PERKIRAAN, cek fisik</div>
+<table style="width:100%;border-collapse:collapse;font-size:7pt;"><thead><tr style="background:#FFF3E0;"><th style="border:1px solid #bbb;">No</th><th style="border:1px solid #bbb;">EPC</th><th style="border:1px solid #bbb;">Lot / keterangan</th><th style="border:1px solid #bbb;">Produk (PERKIRAAN)</th><th style="border:1px solid #bbb;">Cek</th></tr></thead>
+<tbody><t t-foreach="BX_" t-as="t"><tr><td style="border:1px solid #bbb;" t-esc="t_index + 1"/><td style="border:1px solid #bbb;" t-esc="t[3].x_epc or ''"/><td style="border:1px solid #bbb;" t-esc="(t[3].x_lot_name or t[3].x_ket_tag or '')[:70]"/><td style="border:1px solid #bbb;" t-esc="t[0].default_code if t[0] else '-'"/><td style="border:1px solid #bbb;width:30px;"/></tr></t></tbody></table></t>
+<div style="margin-top:16px;page-break-inside:avoid;font-size:8.5pt;"><div style="margin-top:12px;font-weight:bold;">Diperiksa oleh:</div><table style="width:50%;margin-top:4px;text-align:center;font-size:8.5pt;"><tr>
+<td style="width:50%;">Koordinator Accounting<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td>
+<td style="width:50%;">Koordinator Warehouse<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td></tr></table>
+<div style="margin-top:12px;font-weight:bold;">Dokumen ini telah dilakukan verifikasi ulang oleh:</div><table style="width:50%;margin-top:4px;text-align:center;font-size:8.5pt;"><tr>
+<td style="width:50%;">Quality Assurance<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td>
+<td style="width:50%;">Quality Assurance<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td></tr></table>
+<div style="margin-top:12px;font-weight:bold;">Disetujui oleh:</div><table style="width:50%;margin-top:4px;text-align:center;font-size:8.5pt;"><tr>
+<td style="width:50%;">SCM Head<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td>
+<td style="width:50%;">Board of Director<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td></tr></table>
+</div>
+<div style="margin-top:8px;font-size:7pt;color:#666;border-top:1px solid #ccc;">Acuan = stok Odoo per cut-off sesi; hasil sapu area dan cek per rak digabung per roll (aturan sama dengan Laporan per Produk). DITEMUKAN = roll Odoo per cut-off yang terbaca / dicek. KURANG = roll Odoo per cut-off yang tidak ditemukan (belum tentu hilang: tag tertutup, di luar jangkauan, label lama). LEBIH = fisik terbaca di area tetapi per cut-off Odoo tidak mencatatnya di area ini. Produk tag tanpa lot adalah PERKIRAAN dari keterangan / nomor lot dan wajib dicek fisik. Laporan ini tidak mengubah stok.</div>
+</t></div></t></t></t></template>
+</odoo>

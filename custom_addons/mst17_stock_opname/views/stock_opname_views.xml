@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_x_stock_opname_tree" model="ir.ui.view">
+        <field name="name">x_stock_opname.tree</field>
+        <field name="model">x_stock_opname</field>
+        <field name="arch" type="xml">
+            <tree string="Stock Opname Session">
+                <field name="x_name"/>
+                <field name="x_area"/>
+                <field name="x_tanggal"/>
+                <field name="x_aktif"/>
+                <field name="x_catatan"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_form" model="ir.ui.view">
+        <field name="name">x_stock_opname.form</field>
+        <field name="model">x_stock_opname</field>
+        <field name="arch" type="xml">
+            <form string="Stock Opname Session">
+                <header>
+                    <button name="action_x_calculate" type="object" string="Calculate Summary" class="btn-primary"/>
+                    <button name="action_x_fill_counted" type="object" string="Fill Counted Qty" confirm="Fill Counted Quantity in Physical Inventory from the summary? Stock does not change until Apply."/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="x_name"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="x_aktif"/>
+                            <field name="x_area"/>
+                        </group>
+                        <group>
+                            <field name="x_tanggal"/>
+                        </group>
+                    </group>
+                    <field name="x_catatan" placeholder="Notes"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_lokasi_tree" model="ir.ui.view">
+        <field name="name">x_stock_opname_lokasi.tree</field>
+        <field name="model">x_stock_opname_lokasi</field>
+        <field name="arch" type="xml">
+            <tree string="Location Status" create="false" decoration-success="x_state == 'selesai'" decoration-warning="x_state == 'dibuka'">
+                <field name="x_name"/>
+                <field name="x_area"/>
+                <field name="x_location_id"/>
+                <field name="x_state" widget="badge"/>
+                <field name="x_jumlah"/>
+                <field name="x_device"/>
+                <field name="x_alasan"/>
+                <field name="write_date" string="Latest"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_lokasi_search" model="ir.ui.view">
+        <field name="name">x_stock_opname_lokasi.search</field>
+        <field name="model">x_stock_opname_lokasi</field>
+        <field name="arch" type="xml">
+            <search string="Location Status">
+                <field name="x_location_id"/>
+                <field name="x_name"/>
+                <filter name="selesai" string="Done" domain="[('x_state','=','selesai')]"/>
+                <filter name="berjalan" string="In Progress" domain="[('x_state','=','berjalan')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_area" string="Area" context="{'group_by': 'x_area'}"/>
+                    <filter name="g_state" string="Status" context="{'group_by': 'x_state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_line_tree" model="ir.ui.view">
+        <field name="name">x_stock_opname_line.tree</field>
+        <field name="model">x_stock_opname_line</field>
+        <field name="arch" type="xml">
+            <tree string="Stock Opname Results" create="false" decoration-muted="not x_aktif" decoration-danger="x_status in ('tidak_ditemukan','tidak_ada_stok')" decoration-warning="x_status in ('selisih','label','ganda')" decoration-info="x_status == 'salah_lokasi'">
+                <field name="x_name" optional="hide"/>
+                <field name="x_lot_name"/>
+                <field name="x_lot_label" optional="show"/>
+                <field name="x_product_id"/>
+                <field name="x_location_odoo_id"/>
+                <field name="x_location_id"/>
+                <field name="x_qty_odoo" sum="Total"/>
+                <field name="x_qty_count" sum="Total"/>
+                <field name="x_qty_label" optional="show"/>
+                <field name="x_cek_qty" optional="show" widget="badge" decoration-success="x_cek_qty == 'sesuai'" decoration-info="x_cek_qty == 'beda_satuan'" decoration-danger="x_cek_qty == 'beda'"/>
+                <field name="x_status" widget="badge"/>
+                <field name="x_potongan" optional="show"/>
+                <field name="x_cara"/>
+                <field name="x_epc" optional="hide"/>
+                <field name="x_device" optional="show"/>
+                <field name="create_uid" string="Counter" optional="show"/>
+                <field name="x_waktu" optional="hide"/>
+                <field name="x_kategori_tag" optional="show"/>
+                <field name="x_ket_tag" optional="show"/>
+                <field name="x_catatan" optional="show"/>
+                <field name="x_aktif" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_line_search" model="ir.ui.view">
+        <field name="name">x_stock_opname_line.search</field>
+        <field name="model">x_stock_opname_line</field>
+        <field name="arch" type="xml">
+            <search string="Stock Opname Results">
+                <field name="x_lot_name"/>
+                <field name="x_product_id"/>
+                <field name="x_location_id"/>
+                <field name="x_epc"/>
+                <field name="x_name"/>
+                <filter name="aktif" string="Used in Summary" domain="[('x_aktif','=',True)]"/>
+                <filter name="bukan_cocok" string="Not Matched" domain="[('x_status','!=','cocok')]"/>
+                <filter name="label_lama" string="Old Label" domain="[('x_lot_label','!=',False)]"/>
+                <filter name="label_satuan" string="Label in Different UoM (qty matches)" domain="[('x_cek_qty','=','beda_satuan')]"/>
+                <filter name="label_beda" string="Label Qty Differs" domain="[('x_cek_qty','=','beda')]"/>
+                <field name="x_lot_label"/>
+                <field name="x_catatan"/>
+                <filter name="potongan" string="Cut Roll" domain="[('x_potongan','=',True)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_status" string="Status" context="{'group_by': 'x_status'}"/>
+                    <filter name="g_loc" string="Count Location" context="{'group_by': 'x_location_id'}"/>
+                    <filter name="g_device" string="Device" context="{'group_by': 'x_device'}"/>
+                    <filter name="g_cara" string="Read Method" context="{'group_by': 'x_cara'}"/>
+                    <filter name="g_kat_tag" string="Tag Category" context="{'group_by': 'x_kategori_tag'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_line_pivot" model="ir.ui.view">
+        <field name="name">x_stock_opname_line.pivot</field>
+        <field name="model">x_stock_opname_line</field>
+        <field name="arch" type="xml">
+            <pivot string="Stock Opname Results">
+                <field name="x_status" type="row"/>
+                <field name="x_qty_count" type="measure"/>
+                <field name="x_qty_odoo" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_produk_tree" model="ir.ui.view">
+        <field name="name">x_stock_opname_produk.tree</field>
+        <field name="model">x_stock_opname_produk</field>
+        <field name="arch" type="xml">
+            <tree string="Summary per Product" create="false" edit="false" decoration-danger="x_qty_selisih &lt; -0.005" decoration-info="x_qty_selisih &gt; 0.005">
+                <field name="x_name" optional="hide"/>
+                <field name="x_kode"/>
+                <field name="x_product_id"/>
+                <field name="x_uom"/>
+                <field name="x_roll_odoo" sum="Total"/>
+                <field name="x_qty_odoo" sum="Total"/>
+                <field name="x_roll_ada" sum="Total"/>
+                <field name="x_qty_ada" sum="Total"/>
+                <field name="x_qty_selisih" sum="Total"/>
+                <field name="x_qty_lain" sum="Total"/>
+                <field name="x_lain"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_produk_search" model="ir.ui.view">
+        <field name="name">x_stock_opname_produk.search</field>
+        <field name="model">x_stock_opname_produk</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_name"/>
+                <field name="x_product_id"/>
+                <field name="x_kode"/>
+                <filter name="selisih" string="Has Difference" domain="['|',('x_qty_selisih','&lt;',-0.005),('x_qty_selisih','&gt;',0.005)]"/>
+                <filter name="lain" string="Found in Another Warehouse" domain="[('x_qty_lain','&gt;',0)]"/>
+                <group expand="0">
+                    <filter name="g_sesi" string="Sessions" context="{'group_by': 'x_name'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_x_stock_opname_produk_pivot" model="ir.ui.view">
+        <field name="name">x_stock_opname_produk.pivot</field>
+        <field name="model">x_stock_opname_produk</field>
+        <field name="arch" type="xml">
+            <pivot string="Summary per Product">
+                <field name="x_product_id" type="row"/>
+                <field name="x_qty_odoo" type="measure"/>
+                <field name="x_qty_ada" type="measure"/>
+                <field name="x_qty_selisih" type="measure"/>
+                <field name="x_qty_lain" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_opname_session" model="ir.actions.act_window">
+        <field name="name">Sessions</field>
+        <field name="res_model">x_stock_opname</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_opname_line" model="ir.actions.act_window">
+        <field name="name">Stock Opname Results</field>
+        <field name="res_model">x_stock_opname_line</field>
+        <field name="view_mode">tree,pivot,form</field>
+        <field name="context">{'search_default_aktif': 1, 'search_default_bukan_cocok': 1, 'search_default_g_status': 1}</field>
+    </record>
+    <record id="action_opname_lokasi" model="ir.actions.act_window">
+        <field name="name">Location Status</field>
+        <field name="res_model">x_stock_opname_lokasi</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_g_area': 1}</field>
+    </record>
+    <record id="action_opname_produk" model="ir.actions.act_window">
+        <field name="name">Summary per Product</field>
+        <field name="res_model">x_stock_opname_produk</field>
+        <field name="view_mode">tree,pivot</field>
+        <field name="context">{'search_default_g_sesi': 1}</field>
+    </record>
+</odoo>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_opname_wms" model="res.groups">
+        <field name="name">MST Mobile: WMS</field>
+        <field name="comment">Can scan in MST Mobile (stock opname lines and location status).</field>
+    </record>
+    <record id="group_opname_coordinator" model="res.groups">
+        <field name="name">MST Mobile: Koordinator Opname</field>
+        <field name="comment">Can scan, calculate the summary, fill Counted Qty and print the stock opname reports.</field>
+    </record>
+</odoo>

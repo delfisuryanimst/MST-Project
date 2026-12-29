@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_opname_calculate" model="ir.actions.server">
+        <field name="name">Calculate Summary</field>
+        <field name="model_id" ref="model_x_stock_opname"/>
+        <field name="binding_model_id" ref="model_x_stock_opname"/>
+        <field name="groups_id" eval="[(6, 0, [ref('stock.group_stock_manager'), ref('group_opname_coordinator')])]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_calculate()</field>
+    </record>
+    <record id="action_opname_fill_counted" model="ir.actions.server">
+        <field name="name">Fill Counted Qty (Physical Inventory)</field>
+        <field name="model_id" ref="model_x_stock_opname"/>
+        <field name="binding_model_id" ref="model_x_stock_opname"/>
+        <field name="groups_id" eval="[(6, 0, [ref('stock.group_stock_manager'), ref('group_opname_coordinator')])]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_fill_counted()</field>
+    </record>
+</odoo>

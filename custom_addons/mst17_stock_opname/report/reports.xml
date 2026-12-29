@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_opname_landscape" model="report.paperformat">
+        <field name="name">x A4 Landscape Opname</field>
+        <field name="format">A4</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">10</field>
+        <field name="margin_bottom">10</field>
+        <field name="margin_left">7</field>
+        <field name="margin_right">7</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_lokasi" model="ir.actions.report">
+        <field name="name">Stock Opname Location Report</field>
+        <field name="model">x_stock_opname_lokasi</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mst17_stock_opname.report_lokasi</field>
+        <field name="print_report_name">'SO Lokasi - %s - %s' % (object.x_name, object.x_location_id.name)</field>
+        <field name="binding_model_id" ref="model_x_stock_opname_lokasi"/>
+        <field name="groups_id" eval="[(6, 0, [ref('stock.group_stock_manager'), ref('group_opname_coordinator')])]"/>
+    </record>
+
+    <record id="action_report_sesi" model="ir.actions.report">
+        <field name="name">Stock Opname Summary Report</field>
+        <field name="model">x_stock_opname</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mst17_stock_opname.report_sesi</field>
+        <field name="print_report_name">'Rekap Stock Opname - %s' % object.x_name</field>
+        <field name="binding_model_id" ref="model_x_stock_opname"/>
+        <field name="groups_id" eval="[(6, 0, [ref('stock.group_stock_manager'), ref('group_opname_coordinator')])]"/>
+    </record>
+
+    <record id="action_report_area" model="ir.actions.report">
+        <field name="name">Stock Opname Report per Area</field>
+        <field name="model">x_stock_opname</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mst17_stock_opname.report_area</field>
+        <field name="print_report_name">'SO Area - %s' % object.x_name</field>
+        <field name="binding_model_id" ref="model_x_stock_opname"/>
+        <field name="groups_id" eval="[(6, 0, [ref('stock.group_stock_manager'), ref('group_opname_coordinator')])]"/>
+    </record>
+
+    <record id="action_report_produk" model="ir.actions.report">
+        <field name="name">Stock Opname Summary per Product</field>
+        <field name="model">x_stock_opname</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mst17_stock_opname.report_produk</field>
+        <field name="print_report_name">'SO per Produk - %s' % object.x_name</field>
+        <field name="paperformat_id" ref="paperformat_opname_landscape"/>
+        <field name="binding_model_id" ref="model_x_stock_opname"/>
+        <field name="groups_id" eval="[(6, 0, [ref('stock.group_stock_manager'), ref('group_opname_coordinator')])]"/>
+    </record>
+</odoo>

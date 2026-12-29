@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_opname_root" name="Stock Opname" parent="stock.menu_stock_root" sequence="25"/>
+    <menuitem id="menu_opname_session" name="Sessions" parent="menu_opname_root" action="action_opname_session" sequence="1"/>
+    <menuitem id="menu_opname_line" name="Stock Opname Results" parent="menu_opname_root" action="action_opname_line" sequence="2"/>
+    <menuitem id="menu_opname_lokasi" name="Location Status" parent="menu_opname_root" action="action_opname_lokasi" sequence="3"/>
+    <menuitem id="menu_opname_produk" name="Summary per Product" parent="menu_opname_root" action="action_opname_produk" sequence="25"/>
+</odoo>

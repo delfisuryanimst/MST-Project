@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+<!-- Odoo turns a double percent sign into one when it loads this file, so a literal one is written four times. -->
+<template id="report_sesi">
+<t t-call="web.html_container"><t t-foreach="docs" t-as="o"><t t-call="web.basic_layout"><div class="page" style="font-size:9pt;font-family:Arial,Helvetica,sans-serif;"><div style="font-size:10pt;font-weight:bold;" t-esc="o.env.company.name.upper()"/>
+<t t-set="L" t-value="o.env['x_stock_opname_line'].sudo().search([('x_name','=',o.x_name),('x_aktif','=',True),('x_mode','!=','area')], order='x_location_id, x_status, x_lot_name')"/>
+<t t-set="LK" t-value="o.env['x_stock_opname_lokasi'].sudo().search([('x_name','=',o.x_name),('x_mode','!=','area')], order='x_location_id')"/>
+<t t-set="grup" t-value="[('cocok','Cocok','#2E7D32'),('selisih','Selisih qty','#E65100'),('label','Qty label tidak sama Odoo','#E65100'),('salah_lokasi','Salah lokasi','#1565C0'),('tidak_ditemukan','Tidak ditemukan','#C62828'),('tidak_ada_stok','Tidak ada stok di Odoo','#C62828'),('ganda','Terhitung 2x','#E65100')]"/>
+<t t-set="n_cocok" t-value="len(L.filtered(lambda l: l.x_status == 'cocok'))"/>
+<t t-set="n_odoo" t-value="len(L.filtered(lambda l: l.x_status in ('cocok','selisih','label','tidak_ditemukan','salah_lokasi')))"/>
+<div style="border-bottom:2px solid #1565C0;padding-bottom:4px;">
+  <div style="font-size:15pt;font-weight:bold;color:#1565C0;">LAPORAN REKAP STOCK OPNAME</div>
+  <div>Sesi <b t-esc="o.x_name"/> · Area <b t-esc="o.x_area"/></div>
+</div>
+<table style="width:100%;margin-top:6px;"><tr>
+<td style="width:16%;color:#555;">Lokasi selesai</td><td style="width:34%;"><b t-esc="len(LK.filtered(lambda k: k.x_state == 'selesai'))"/> dari <t t-esc="len(LK)"/> lokasi dibuka</td>
+<td style="width:16%;color:#555;">Dicetak</td><td><b t-esc="(datetime.datetime.utcnow() + datetime.timedelta(hours=7)).strftime('%d-%m-%Y %H:%M')"/> WIB</td></tr>
+<tr><td style="color:#555;">Catatan sesi</td><td colspan="3" t-esc="o.x_catatan or '-'"/></tr></table>
+<t t-set="n_area" t-value="o.env['x_stock_opname_line'].sudo().search_count([('x_name','=',o.x_name),('x_aktif','=',True),('x_mode','=','area')])"/>
+<div t-if="n_area" style="margin:8px 0;padding:6px 8px;border:1px solid #E65100;background:#FFF3E0;color:#BF360C;"><b>Sesi ini memakai sapu area: hasil ada di Laporan Stock Opname per Area.</b> Laporan ini hanya berisi hasil hitung per rak<t t-if="not L"> (belum ada)</t>; <t t-esc="'{:,}'.format(n_area)"/> baris hasil sapu area tidak dimasukkan di sini.</div>
+<div style="margin:8px 0 4px;padding:3px 6px;background:#E3EDF9;border-left:4px solid #1565C0;font-weight:bold;">Ringkasan per status</div>
+<table style="width:100%;border-collapse:collapse;">
+<thead><tr style="background:#f0f0f0;"><th style="border:1px solid #999;padding:3px;">Status</th><th style="border:1px solid #999;text-align:right;">Roll</th><th style="border:1px solid #999;text-align:right;">Qty Hitung</th><th style="border:1px solid #999;text-align:right;">Qty Odoo</th><th style="border:1px solid #999;">Tindak lanjut</th></tr></thead>
+<tbody><t t-foreach="grup" t-as="g"><t t-set="r" t-value="L.filtered(lambda l: l.x_status == g[0])"/><tr>
+<td t-attf-style="border:1px solid #999;padding:3px;color:#{g[2]};font-weight:bold;" t-esc="g[1]"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="len(r)"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="'{:,.2f}'.format(sum(r.mapped('x_qty_count')))"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="'{:,.2f}'.format(sum(r.mapped('x_qty_odoo')))"/>
+<td style="border:1px solid #999;font-size:8pt;" t-esc="{'cocok':'-','selisih':'Counted Qty diisi qty hitung','label':'Ukur ulang roll, lalu koreksi','salah_lokasi':'Counted Qty pindah ke lokasi hitung','tidak_ditemukan':'Cari fisik dulu; jika hilang Counted Qty 0','tidak_ada_stok':'Telusuri riwayat lot','ganda':'Cek fisik, tidak diisi otomatis'}[g[0]]"/>
+</tr></t></tbody>
+<tfoot><tr><td style="border:1px solid #999;padding:3px;"><b>Akurasi</b></td><td colspan="4" style="border:1px solid #999;"><b t-esc="'%.1f%%%%' % (100.0 * n_cocok / n_odoo) if n_odoo else '-'"/> (cocok dibagi roll menurut Odoo)</td></tr></tfoot></table>
+<div style="margin:10px 0 4px;padding:3px 6px;background:#E3EDF9;border-left:4px solid #1565C0;font-weight:bold;">Per lokasi</div>
+<table style="width:100%;border-collapse:collapse;font-size:8pt;">
+<thead><tr style="background:#f0f0f0;"><th style="border:1px solid #999;padding:2px;">Lokasi</th><th style="border:1px solid #999;">Status</th><th style="border:1px solid #999;">HP</th><th style="border:1px solid #999;text-align:right;">Roll dihitung</th><th style="border:1px solid #999;text-align:right;">Cocok</th><th style="border:1px solid #999;text-align:right;">Tindak lanjut</th></tr></thead>
+<tbody><t t-foreach="LK" t-as="k"><t t-set="r" t-value="L.filtered(lambda l: l.x_location_id == k.x_location_id)"/><tr>
+<td style="border:1px solid #999;padding:2px;" t-esc="k.x_location_id.complete_name"/><td style="border:1px solid #999;"><span t-field="k.x_state"/></td><td style="border:1px solid #999;" t-esc="k.x_device or ''"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="len(r.filtered(lambda l: l.x_status != 'tidak_ditemukan'))"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="len(r.filtered(lambda l: l.x_status == 'cocok'))"/>
+<td style="border:1px solid #999;text-align:right;" t-esc="len(r.filtered(lambda l: l.x_status != 'cocok'))"/></tr></t></tbody></table>
+<div style="margin:10px 0 4px;padding:3px 6px;background:#E3EDF9;border-left:4px solid #1565C0;font-weight:bold;">Daftar roll yang perlu tindak lanjut</div>
+<t t-set="beda" t-value="L.filtered(lambda l: l.x_status != 'cocok')"/>
+<p t-if="not beda">Tidak ada. Semua roll cocok.</p>
+<table t-if="beda" style="width:100%;border-collapse:collapse;font-size:7.5pt;">
+<thead><tr style="background:#f3f3f3;"><th style="border:1px solid #bbb;">No</th><th style="border:1px solid #bbb;">Status</th><th style="border:1px solid #bbb;">Lokasi hitung</th><th style="border:1px solid #bbb;">Lokasi Odoo</th><th style="border:1px solid #bbb;">Lot / Serial Number</th><th style="border:1px solid #bbb;">Produk</th><th style="border:1px solid #bbb;text-align:right;">Hitung</th><th style="border:1px solid #bbb;text-align:right;">Odoo</th><th style="border:1px solid #bbb;">Sat</th></tr></thead>
+<tbody><t t-foreach="beda" t-as="l"><tr><td style="border:1px solid #bbb;" t-esc="l_index + 1"/><td style="border:1px solid #bbb;"><span t-field="l.x_status"/></td><td style="border:1px solid #bbb;" t-esc="l.x_location_id.name"/><td style="border:1px solid #bbb;" t-esc="l.x_location_odoo_id.name or '-'"/>
+<td style="border:1px solid #bbb;" t-esc="l.x_lot_id.name or l.x_lot_name"/><td style="border:1px solid #bbb;" t-esc="l.x_product_id.display_name"/>
+<td style="border:1px solid #bbb;text-align:right;" t-esc="'{:,.2f}'.format(l.x_qty_count)"/><td style="border:1px solid #bbb;text-align:right;" t-esc="'{:,.2f}'.format(l.x_qty_odoo)"/><td style="border:1px solid #bbb;" t-esc="l.x_product_id.uom_id.name"/></tr></t></tbody></table>
+<div style="margin-top:16px;page-break-inside:avoid;font-size:8.5pt;"><div style="margin-top:12px;font-weight:bold;">Diperiksa oleh:</div><table style="width:50%;margin-top:4px;text-align:center;font-size:8.5pt;"><tr>
+<td style="width:50%;">Koordinator Accounting<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td>
+<td style="width:50%;">Koordinator Warehouse<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td></tr></table>
+<div style="margin-top:12px;font-weight:bold;">Dokumen ini telah dilakukan verifikasi ulang oleh:</div><table style="width:50%;margin-top:4px;text-align:center;font-size:8.5pt;"><tr>
+<td style="width:50%;">Quality Assurance<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td>
+<td style="width:50%;">Quality Assurance<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td></tr></table>
+<div style="margin-top:12px;font-weight:bold;">Disetujui oleh:</div><table style="width:50%;margin-top:4px;text-align:center;font-size:8.5pt;"><tr>
+<td style="width:50%;">SCM Head<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td>
+<td style="width:50%;">Board of Director<div style="margin-top:50px;border-top:1px solid #333;margin-left:15px;margin-right:15px;">(..........................)</div></td></tr></table>
+</div>
+<div style="margin-top:8px;font-size:7pt;color:#666;border-top:1px solid #ccc;">Dibuat dari Odoo (Hasil Stock Opname setelah Hitung Rekap). Qty Odoo = stok per cut-off sesi (stok sekarang dikoreksi dengan pergerakan setelah cut-off).</div>
+</div></t></t></t></template>
+</odoo>
