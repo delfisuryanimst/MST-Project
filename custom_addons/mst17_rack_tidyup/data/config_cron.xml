@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="param_rescan_days" model="ir.config_parameter">
+        <field name="key">x_rapi.rescan_days</field>
+        <field name="value">14</field>
+    </record>
+    <record id="param_plan_since" model="ir.config_parameter">
+        <field name="key">x_rapi.plan_since</field>
+        <field name="value">2026-12-01</field>
+    </record>
+    <record id="cron_rack_refresh" model="ir.cron">
+        <field name="name">Rack Tidy-up: Refresh</field>
+        <field name="model_id" ref="model_x_rapi_zone"/>
+        <field name="state">code</field>
+        <field name="code">model._x_refresh()</field>
+        <field name="interval_number">30</field>
+        <field name="interval_type">minutes</field>
+        <field name="numbercall">-1</field>
+    </record>
+</odoo>

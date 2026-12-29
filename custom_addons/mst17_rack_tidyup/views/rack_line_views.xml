@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_rack_line_tree" model="ir.ui.view">
+        <field name="name">x_rapi_line.tree</field>
+        <field name="model">x_rapi_line</field>
+        <field name="arch" type="xml">
+            <tree create="0" delete="0" edit="0">
+              <field name="x_zone_id"/><field name="x_kind"/><field name="x_name"/><field name="x_product_id"/><field name="x_qty" sum="Total"/>
+              <field name="x_location_now_id"/></tree>
+        </field>
+    </record>
+
+    <record id="view_rack_line_search" model="ir.ui.view">
+        <field name="name">x_rapi_line.search</field>
+        <field name="model">x_rapi_line</field>
+        <field name="arch" type="xml">
+            <search><field name="x_name"/><field name="x_zone_id"/><field name="x_product_id"/>
+              <filter name="f_scan" string="MST Mobile Scan" domain="[('x_kind', 'not in', ('gs_missing', 'gs_extra'))]"/>
+              <filter name="f_gs" string="GSheet" domain="[('x_kind', 'in', ('gs_missing', 'gs_extra'))]"/>
+              <separator/>
+              <filter name="f_nf" string="Not Found" domain="[('x_kind', '=', 'not_found')]"/>
+              <filter name="f_wr" string="Wrong Location" domain="[('x_kind', '=', 'wrong')]"/>
+              <filter name="f_ns" string="No Stock in Odoo" domain="[('x_kind', '=', 'nostock')]"/>
+              <group expand="0" string="Group By"><filter name="g_kind" string="Problem" context="{'group_by': 'x_kind'}"/>
+                <filter name="g_zone" string="Bin" context="{'group_by': 'x_zone_id'}"/></group></search>
+        </field>
+    </record>
+</odoo>

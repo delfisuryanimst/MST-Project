@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_rack_refresh" model="ir.actions.server">
+        <field name="name">Rack Tidy-up: Refresh</field>
+        <field name="model_id" ref="model_x_rapi_zone"/>
+        <field name="binding_model_id" ref="model_x_rapi_zone"/>
+        <field name="groups_id" eval="[(6, 0, [ref('stock.group_stock_user')])]"/>
+        <field name="state">code</field>
+        <field name="code">records.action_x_refresh()</field>
+    </record>
+    <record id="action_rack_move_not_found" model="ir.actions.server">
+        <field name="name">Rack Tidy-up: Move Not Found to DICARI</field>
+        <field name="model_id" ref="model_x_rapi_zone"/>
+        <field name="binding_model_id" ref="model_x_rapi_zone"/>
+        <field name="groups_id" eval="[(6, 0, [ref('mst17_stock_opname.group_opname_coordinator')])]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_move_not_found()</field>
+    </record>
+    <record id="action_rack_move_wrong" model="ir.actions.server">
+        <field name="name">Rack Tidy-up: Move Wrong-Location Rolls Here</field>
+        <field name="model_id" ref="model_x_rapi_zone"/>
+        <field name="binding_model_id" ref="model_x_rapi_zone"/>
+        <field name="groups_id" eval="[(6, 0, [ref('mst17_stock_opname.group_opname_coordinator')])]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_move_wrong()</field>
+    </record>
+    <record id="action_rack_rescan" model="ir.actions.server">
+        <field name="name">Rack Tidy-up: Rescan</field>
+        <field name="model_id" ref="model_x_rapi_zone"/>
+        <field name="binding_model_id" ref="model_x_rapi_zone"/>
+        <field name="groups_id" eval="[(6, 0, [ref('mst17_stock_opname.group_opname_coordinator')])]"/>
+        <field name="state">code</field>
+        <field name="code">records.action_x_rescan()</field>
+    </record>
+</odoo>

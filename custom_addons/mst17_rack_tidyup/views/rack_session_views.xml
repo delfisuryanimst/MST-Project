@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_rack_session_kanban" model="ir.ui.view">
+        <field name="name">x_rapi_session.kanban</field>
+        <field name="model">x_rapi_session</field>
+        <field name="arch" type="xml">
+            <kanban create="0" delete="0" class="o_kanban_dashboard" action="action_x_open_bins" type="object">
+              <field name="x_name"/><field name="x_pct_ok"/><field name="x_pct_scanned"/>
+              <templates><t t-name="kanban-box"><div class="oe_kanban_global_click p-3 w-100">
+                <div class="d-flex justify-content-between align-items-baseline">
+                  <div><span class="fs-2 fw-bold"><field name="x_name"/></span> <span class="text-muted ms-2"><field name="x_session"/></span></div>
+                  <div class="text-end"><span class="fs-2 fw-bold text-success"><t t-esc="Math.round(record.x_pct_ok.raw_value)"/>%</span>
+                    <div class="small text-muted">bins matched</div></div></div>
+                <div class="progress my-2" style="height: 14px;" title="Matched / Scanned">
+                  <div class="progress-bar bg-success" role="progressbar" t-attf-style="width: {{record.x_pct_ok.raw_value}}%"/>
+                  <div class="progress-bar bg-warning" role="progressbar" t-attf-style="width: {{record.x_pct_scanned.raw_value - record.x_pct_ok.raw_value}}%"/></div>
+                <div class="small text-muted mb-2">Scanned <b><t t-esc="Math.round(record.x_pct_scanned.raw_value)"/>%</b> of <b><field name="x_n_bin"/></b> bins ·
+                  beams done <b><field name="x_n_beam_done"/></b> / <field name="x_n_beam"/></div>
+                <div class="row border rounded py-2 mx-0 mb-2"><a type="object" name="action_x_open_bins" context="{'rapi_state': 'todo'}" class="col text-center text-decoration-none">
+                    <div class="fs-3 fw-bold text-secondary"><field name="x_n_todo"/></div><div class="small text-muted">Not Scanned</div></a>
+                  <a type="object" name="action_x_open_bins" context="{'rapi_state': 'scanning'}" class="col text-center text-decoration-none">
+                    <div class="fs-3 fw-bold text-info"><field name="x_n_scanning"/></div><div class="small text-muted">Scanning</div></a>
+                  <a type="object" name="action_x_open_bins" context="{'rapi_state': 'issue'}" class="col text-center text-decoration-none">
+                    <div class="fs-3 fw-bold text-danger"><field name="x_n_issue"/></div><div class="small text-muted">Discrepancy</div></a>
+                  <a type="object" name="action_x_open_bins" context="{'rapi_state': 'rescan'}" class="col text-center text-decoration-none">
+                    <div class="fs-3 fw-bold text-warning"><field name="x_n_rescan"/></div><div class="small text-muted">Rescan Needed</div></a>
+                  <a type="object" name="action_x_open_bins" context="{'rapi_state': 'ok'}" class="col text-center text-decoration-none">
+                    <div class="fs-3 fw-bold text-success"><field name="x_n_ok"/></div><div class="small text-muted">Matched</div></a></div>
+                <div class="row mx-0 mb-2 small">
+                  <div class="col">Rolls in Odoo<br/><b class="fs-5"><field name="x_roll_odoo"/></b></div>
+                  <div class="col">Rolls scanned<br/><b class="fs-5"><field name="x_roll_scan"/></b></div>
+                  <div class="col">Not found<br/><b class="fs-5 text-danger"><field name="x_not_found"/></b></div>
+                  <div class="col">Wrong location<br/><b class="fs-5 text-danger"><field name="x_wrong"/></b></div>
+                  <div class="col">No stock<br/><b class="fs-5 text-danger"><field name="x_nostock"/></b></div></div>
+                <div class="d-flex justify-content-between align-items-center border-top pt-2 small">
+                  <div>GSheet (old project): <b class="text-success"><field name="x_gs_ok"/></b> match Odoo ·
+                    <a type="object" name="action_x_open_bins" context="{'rapi_state': 'gs'}"><b class="text-danger"><field name="x_gs_bad"/></b> need attention</a></div>
+                  <div><a type="object" name="action_x_open_bins" context="{'rapi_state': 'act'}" role="button" class="btn btn-sm btn-primary">Needs Action</a>
+                    <a type="object" name="action_x_open_bins" context="{'rapi_beam': 1}" role="button" class="btn btn-sm btn-secondary">Per Beam</a></div></div>
+                <div class="small text-muted mt-1">Last refresh: <field name="x_refresh"/> (every 30 minutes)</div>
+              </div></t></templates></kanban>
+        </field>
+    </record>
+
+    <record id="view_rack_session_tree" model="ir.ui.view">
+        <field name="name">x_rapi_session.tree</field>
+        <field name="model">x_rapi_session</field>
+        <field name="arch" type="xml">
+            <tree create="0" delete="0" edit="0"><field name="x_name"/><field name="x_session"/>
+              <field name="x_n_bin"/><field name="x_pct_scanned" widget="progressbar"/><field name="x_pct_ok" widget="progressbar"/>
+              <field name="x_n_issue"/><field name="x_n_rescan"/><field name="x_not_found"/><field name="x_wrong"/><field name="x_refresh"/></tree>
+        </field>
+    </record>
+
+    <record id="view_rack_session_search" model="ir.ui.view">
+        <field name="name">x_rapi_session.search</field>
+        <field name="model">x_rapi_session</field>
+        <field name="arch" type="xml">
+            <search><field name="x_name"/></search>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_rack_bin_tree" model="ir.ui.view">
+        <field name="name">x_rapi_zone.tree</field>
+        <field name="model">x_rapi_zone</field>
+        <field name="arch" type="xml">
+            <tree create="0" delete="0" edit="0" decoration-success="x_state == 'ok'" decoration-danger="x_state == 'issue'" decoration-warning="x_state == 'rescan'" decoration-info="x_state == 'scanning'">
+              <header><button name="action_x_refresh" type="object" string="Refresh" class="btn-secondary" display="always"/></header>
+              <field name="x_beam"/><field name="x_name"/><field name="x_jenis" optional="hide"/>
+              <field name="x_state" widget="badge" decoration-success="x_state == 'ok'" decoration-danger="x_state == 'issue'" decoration-warning="x_state == 'rescan'" decoration-info="x_state == 'scanning'"/>
+              <field name="x_roll_odoo" sum="Total"/><field name="x_roll_scan" sum="Total"/><field name="x_roll_match" optional="show" sum="Total"/>
+              <field name="x_not_found" sum="Total"/><field name="x_wrong" sum="Total"/><field name="x_nostock" optional="show" sum="Total"/>
+              <field name="x_arrived" optional="show" sum="Total"/><field name="x_qty_odoo" optional="hide" sum="Total"/>
+              <field name="x_n_ok" string="Matched" optional="hide" sum="Total"/><field name="x_n_open" string="To Act On" optional="hide" sum="Total"/>
+              <field name="x_gs_kat" optional="show"/><field name="x_gs_n_missing" optional="show" sum="Total"/><field name="x_gs_n_extra" optional="show" sum="Total"/>
+              <field name="x_gs_status" optional="hide"/><field name="x_gudang" optional="hide"/>
+              <field name="x_scan_date" optional="show"/><field name="x_device" optional="hide"/><field name="x_note" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_rack_bin_form" model="ir.ui.view">
+        <field name="name">x_rapi_zone.form</field>
+        <field name="model">x_rapi_zone</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" edit="0"><header>
+              <button name="action_x_move_wrong" type="object" string="Move Wrong-Location Rolls Here" class="btn-primary" groups="mst17_stock_opname.group_opname_coordinator" invisible="x_state != 'issue' or x_wrong == 0" confirm="Move the rolls scanned here from their Odoo location to this bin (WH/MOVE)?"/>
+              <button name="action_x_move_not_found" type="object" string="Move Not Found to DICARI" class="btn-secondary" groups="mst17_stock_opname.group_opname_coordinator" invisible="x_state != 'issue' or x_not_found == 0" confirm="Move the rolls not found here to DICARI (WH/MOVE)? Do this only after the bin was checked again physically."/>
+              <button name="action_x_rescan" type="object" string="Rescan" groups="mst17_stock_opname.group_opname_coordinator" invisible="x_state in ('todo', 'scanning')" confirm="Open this bin again in MST Mobile? The current scan lines become inactive."/>
+              <button name="action_x_refresh" type="object" string="Refresh"/>
+              <field name="x_state" widget="statusbar"/></header>
+              <sheet><div class="oe_title"><h1><field name="x_name"/></h1><div class="text-muted"><field name="x_location_id"/></div></div>
+              <div class="alert alert-warning" role="alert" invisible="not x_note"><field name="x_note"/></div>
+              <group><group string="Bin"><field name="x_beam"/><field name="x_jenis"/><field name="x_session"/>
+                  <field name="x_scan_date"/><field name="x_device"/><field name="x_refresh"/></group>
+                <group string="Result"><field name="x_roll_odoo"/><field name="x_qty_odoo"/><field name="x_roll_scan"/><field name="x_roll_match"/>
+                  <field name="x_not_found"/><field name="x_wrong"/><field name="x_nostock"/><field name="x_arrived"/><field name="x_moved"/></group>
+                <group string="GSheet (old project, information only)"><field name="x_gs_status"/><field name="x_gs_kat"/>
+                  <field name="x_gs_n_missing"/><field name="x_gs_n_extra"/><field name="x_gs_nosn"/></group></group>
+              <notebook><page string="Rolls to Fix (MST Mobile scan)"><field name="x_line_ids"><tree>
+                  <field name="x_kind"/><field name="x_name"/><field name="x_product_id"/><field name="x_qty" sum="Total"/><field name="x_location_now_id"/>
+                </tree></field></page>
+                <page string="GSheet Problem Rolls"><div class="text-muted small mb-2">GSheet scan compared with Odoo stock on 15 Dec 2026.
+                  "In Odoo here, not scanned" = check whether the roll is physically in this bin. "Scanned here, not in Odoo here" = Odoo now has it
+                  in the location shown (empty = no stock in Odoo). Rows without a serial number cannot be compared.</div>
+                  <field name="x_gs_line_ids"><tree><field name="x_kind"/><field name="x_name"/><field name="x_lot_id" optional="hide"/>
+                    <field name="x_location_now_id"/></tree></field></page></notebook>
+              <div class="text-muted small">Status comes from the MST Mobile scans of this session (Stock Opname, Per Rack) compared with Odoo stock now.
+                Not Found = in Odoo here, not scanned. Wrong Location = scanned here, Odoo has it in another location. Rescan Needed = rolls arrived
+                after the scan or the scan is older than the limit. Moves are made as WH/MOVE; reserved rolls are skipped.</div>
+              </sheet></form>
+        </field>
+    </record>
+
+    <record id="view_rack_bin_search" model="ir.ui.view">
+        <field name="name">x_rapi_zone.search</field>
+        <field name="model">x_rapi_zone</field>
+        <field name="arch" type="xml">
+            <search>
+              <field name="x_name"/><field name="x_beam"/><field name="x_session"/><field name="x_gudang"/>
+              <filter name="f_act" string="Needs Action" domain="[('x_state', 'in', ('issue', 'rescan'))]"/>
+              <filter name="f_todo" string="Not Scanned" domain="[('x_state', '=', 'todo')]"/>
+              <filter name="f_scan" string="Scanning" domain="[('x_state', '=', 'scanning')]"/>
+              <filter name="f_issue" string="Discrepancy" domain="[('x_state', '=', 'issue')]"/>
+              <filter name="f_rescan" string="Rescan Needed" domain="[('x_state', '=', 'rescan')]"/>
+              <filter name="f_ok" string="Matched" domain="[('x_state', '=', 'ok')]"/>
+              <separator/>
+              <filter name="f_gs_ok" string="GSheet 100% Verified" domain="[('x_gs_kat', '=', 'verified')]"/>
+              <filter name="f_gs_bad" string="GSheet Needs Attention" domain="[('x_gs_kat', '!=', 'verified')]"/>
+              <separator/>
+              <filter name="f_rack" string="Rack Cells" domain="[('x_jenis', '=', 'rack')]"/>
+              <filter name="f_other" string="AU / GBL / Corridor" domain="[('x_jenis', '!=', 'rack')]"/>
+              <group expand="0" string="Group By">
+                <filter name="g_area" string="Warehouse Area" context="{'group_by': 'x_gudang'}"/>
+                <filter name="g_beam" string="Beam" context="{'group_by': 'x_beam'}"/>
+                <filter name="g_state" string="Status" context="{'group_by': 'x_state'}"/>
+                <filter name="g_gs" string="GSheet Check" context="{'group_by': 'x_gs_kat'}"/>
+                <filter name="g_type" string="Type" context="{'group_by': 'x_jenis'}"/>
+                <filter name="g_session" string="Session" context="{'group_by': 'x_session'}"/></group></search>
+        </field>
+    </record>
+
+    <record id="view_rack_bin_pivot" model="ir.ui.view">
+        <field name="name">x_rapi_zone.pivot</field>
+        <field name="model">x_rapi_zone</field>
+        <field name="arch" type="xml">
+            <pivot string="Rack Tidy-up per Beam">
+              <field name="x_beam" type="row"/><field name="x_state" type="col"/></pivot>
+        </field>
+    </record>
+
+    <record id="view_rack_bin_graph" model="ir.ui.view">
+        <field name="name">x_rapi_zone.graph</field>
+        <field name="model">x_rapi_zone</field>
+        <field name="arch" type="xml">
+            <graph string="Rack Tidy-up" type="pie">
+              <field name="x_state"/></graph>
+        </field>
+    </record>
+
+    <record id="view_rack_plan_tree" model="ir.ui.view">
+        <field name="name">x_rapi_zone.scanplan.tree</field>
+        <field name="model">x_rapi_zone</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <tree create="0" delete="0" edit="0" default_order="x_sort" decoration-muted="x_plan in ('4', '5')">
+              <header><button name="action_x_refresh" type="object" string="Refresh" class="btn-secondary" display="always"/></header>
+              <field name="x_rack" optional="hide"/><field name="x_beam" optional="show"/><field name="x_name"/>
+              <field name="x_plan" widget="badge" decoration-success="x_plan == '1'" decoration-info="x_plan == '2'" decoration-warning="x_plan == '3'"/>
+              <field name="x_plan_reason"/>
+              <field name="x_roll_odoo" sum="Total"/><field name="x_reserved" optional="show" sum="Total"/>
+              <field name="x_plan_beam" optional="hide"/><field name="x_last_move" optional="hide"/><field name="x_gs_kat" optional="hide"/>
+              <field name="x_gudang" optional="hide"/><field name="x_jenis" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_rack_plan_search" model="ir.ui.view">
+        <field name="name">x_rapi_zone.scanplan.search</field>
+        <field name="model">x_rapi_zone</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <search>
+              <field name="x_name"/><field name="x_beam"/><field name="x_rack"/>
+              <filter name="p1" string="1 Scan First" domain="[('x_plan', '=', '1')]"/>
+              <filter name="p2" string="2 Scan Next" domain="[('x_plan', '=', '2')]"/>
+              <filter name="p3" string="3 Check Carefully" domain="[('x_plan', '=', '3')]"/>
+              <filter name="p4" string="4 Scan Later" domain="[('x_plan', '=', '4')]"/>
+              <filter name="p5" string="5 Empty Check" domain="[('x_plan', '=', '5')]"/>
+              <separator/>
+              <filter name="l0100" string="L0100" domain="[('x_gudang', '=', 'L0100')]"/>
+              <filter name="l0500" string="L0500" domain="[('x_gudang', '=', 'L0500')]"/>
+              <group expand="0" string="Group By">
+                <filter name="g_rack" string="Rack" context="{'group_by': 'x_rack'}"/>
+                <filter name="g_plan" string="Scan Priority" context="{'group_by': 'x_plan'}"/>
+                <filter name="g_beam" string="Beam" context="{'group_by': 'x_beam'}"/>
+                <filter name="g_area" string="Warehouse Area" context="{'group_by': 'x_gudang'}"/></group></search>
+        </field>
+    </record>
+</odoo>
