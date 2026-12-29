@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mobile_config_tree" model="ir.ui.view">
+        <field name="name">x_mst_mobile_config.tree</field>
+        <field name="model">x_mst_mobile_config</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="x_name"/>
+                <field name="x_min_name"/>
+                <field name="x_min_code"/>
+                <field name="x_apk_url"/>
+                <field name="x_note"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_mobile_device_tree" model="ir.ui.view">
+        <field name="name">x_mst_mobile_device.tree</field>
+        <field name="model">x_mst_mobile_device</field>
+        <field name="arch" type="xml">
+            <tree default_order="x_last_seen desc">
+                <field name="x_name"/>
+                <field name="x_version"/>
+                <field name="x_version_code"/>
+                <field name="x_user"/>
+                <field name="x_last_seen"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_mobile_device" model="ir.actions.act_window">
+        <field name="name">MST Mobile Devices</field>
+        <field name="res_model">x_mst_mobile_device</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_mobile_config" model="ir.actions.act_window">
+        <field name="name">MST Mobile Version</field>
+        <field name="res_model">x_mst_mobile_config</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <menuitem id="menu_mobile_device" name="MST Mobile Devices" parent="mst17_stock_opname.menu_opname_root" action="action_mobile_device" groups="mst17_stock_opname.group_opname_coordinator" sequence="90"/>
+    <menuitem id="menu_mobile_config" name="MST Mobile Version" parent="mst17_stock_opname.menu_opname_root" action="action_mobile_config" groups="mst17_stock_opname.group_opname_coordinator" sequence="91"/>
+</odoo>

@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_x_mst_mobile_device_user,x_mst_mobile_device user,model_x_mst_mobile_device,base.group_user,1,1,1,0
+access_x_mst_mobile_config_user,x_mst_mobile_config user,model_x_mst_mobile_config,base.group_user,1,0,0,0
+access_x_mst_mobile_config_coordinator,x_mst_mobile_config coordinator,model_x_mst_mobile_config,mst17_stock_opname.group_opname_coordinator,1,1,1,0
