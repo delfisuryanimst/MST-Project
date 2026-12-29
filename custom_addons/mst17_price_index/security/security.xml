@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_price_index" model="res.groups">
+        <field name="name">MST: Price Index</field>
+        <field name="comment">Can calculate and read the Price Index.</field>
+    </record>
+    <record id="group_price_index_admin" model="res.groups">
+        <field name="name">MST: Price Index Admin</field>
+        <field name="implied_ids" eval="[(4, ref('group_price_index'))]"/>
+        <field name="comment">Can also change base prices, kg conversion and exclusions.</field>
+    </record>
+</odoo>

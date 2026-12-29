@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_x_pi_report_tree" model="ir.ui.view">
+        <field name="name">x_pi_report.tree</field>
+        <field name="model">x_pi_report</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="x_name"/>
+                <field name="x_date_from"/>
+                <field name="x_date_to"/>
+                <field name="x_pi_avg" digits="[16, 4]"/>
+                <field name="x_pi_benang" optional="show" digits="[16, 4]"/>
+                <field name="x_pi_greige" optional="show" digits="[16, 4]"/>
+                <field name="x_pi_pfp" optional="show" digits="[16, 4]"/>
+                <field name="x_pi_denim" optional="show" digits="[16, 4]"/>
+                <field name="x_pi_fg" optional="show" digits="[16, 4]"/>
+                <field name="x_pi_makloon" optional="show" digits="[16, 4]"/>
+                <field name="x_n_hit" optional="hide"/>
+                <field name="x_state" widget="badge" decoration-success="x_state == 'done'"/>
+                <field name="x_dihitung_at" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_pi_report_form" model="ir.ui.view">
+        <field name="name">x_pi_report.form</field>
+        <field name="model">x_pi_report</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_x_calculate" type="object" string="Calculate" class="btn-primary" confirm="Recalculate replaces the previous result of this record. Continue?"/>
+                    <button name="action_x_lines" type="object" string="Lines" invisible="x_state != 'done'"/>
+                    <field name="x_state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="x_name" readonly="1" placeholder="Filled in after Calculate"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="x_date_from"/>
+                            <field name="x_date_to"/>
+                        </group>
+                        <group>
+                            <field name="x_dihitung_at"/>
+                            <field name="x_dihitung_by"/>
+                        </group>
+                    </group>
+                    <group invisible="x_state != 'done'">
+                        <group string="Price Index (period)">
+                            <field name="x_pi_avg" digits="[16, 4]"/>
+                            <field name="x_pi_benang" digits="[16, 4]"/>
+                            <field name="x_pi_greige" digits="[16, 4]"/>
+                            <field name="x_pi_pfp" digits="[16, 4]"/>
+                            <field name="x_pi_denim" digits="[16, 4]"/>
+                            <field name="x_pi_fg" digits="[16, 4]"/>
+                            <field name="x_pi_makloon" digits="[16, 4]"/>
+                        </group>
+                        <group string="Lines">
+                            <field name="x_n_line"/>
+                            <field name="x_n_hit"/>
+                            <field name="x_n_new"/>
+                        </group>
+                    </group>
+                    <notebook invisible="x_state != 'done'">
+                        <page string="Per Month">
+                            <field name="x_month_ids" readonly="1">
+                                <tree>
+                                    <field name="x_bulan"/>
+                                    <field name="x_pi_avg" digits="[16, 4]"/>
+                                    <field name="x_pi_benang" digits="[16, 4]"/>
+                                    <field name="x_n_benang" optional="hide"/>
+                                    <field name="x_pi_greige" digits="[16, 4]"/>
+                                    <field name="x_n_greige" optional="hide"/>
+                                    <field name="x_pi_pfp" digits="[16, 4]"/>
+                                    <field name="x_n_pfp" optional="hide"/>
+                                    <field name="x_pi_denim" digits="[16, 4]"/>
+                                    <field name="x_n_denim" optional="hide"/>
+                                    <field name="x_pi_fg" digits="[16, 4]"/>
+                                    <field name="x_n_fg" optional="hide"/>
+                                    <field name="x_pi_makloon" digits="[16, 4]"/>
+                                    <field name="x_n_makloon" optional="hide"/>
+                                    <field name="x_n_hit"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Not Counted (summary)">
+                            <field name="x_skip"/>
+                        </page>
+                        <page string="Notes">
+                            <field name="x_catatan" placeholder="Notes (optional)"/>
+                        </page>
+                    </notebook>
+                    <div class="text-muted small">Accounting method: month = last receipt of the PO (makloon: per subcon), WIB. Line PI = price 2026 / base price 2025.
+                Base price: 1) already used before (same key, vendor, UoM, service; FG also same process), 2) Pareto Accounting, 3) average PO 2025 GP (same UoM; y/m converted 0.9144).
+                New products without a 2025 price, Denim grade B and lines in the Exclusion table are not counted. Month PI = simple average per category; card = average of categories.</div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_x_pi_line_tree" model="ir.ui.view">
+        <field name="name">x_pi_line.tree</field>
+        <field name="model">x_pi_line</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="x_bulan"/>
+                <field name="x_tgl" optional="show"/>
+                <field name="x_kategori"/>
+                <field name="x_po"/>
+                <field name="x_vendor"/>
+                <field name="x_kunci"/>
+                <field name="x_product_id" optional="show"/>
+                <field name="x_proses" optional="hide"/>
+                <field name="x_jasa" optional="hide"/>
+                <field name="x_uom"/>
+                <field name="x_qty" optional="hide" sum="Total"/>
+                <field name="x_harga"/>
+                <field name="x_faktor" optional="hide"/>
+                <field name="x_harga_pakai" optional="hide"/>
+                <field name="x_harga_dasar"/>
+                <field name="x_sumber" optional="show"/>
+                <field name="x_pi" digits="[16, 4]" decoration-danger="x_pi &gt; 1.3" decoration-info="x_pi &lt; 0.8 and x_pi &gt; 0"/>
+                <field name="x_grade" optional="hide"/>
+                <field name="x_hit" optional="show"/>
+                <field name="x_alasan" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_pi_line_pivot" model="ir.ui.view">
+        <field name="name">x_pi_line.pivot</field>
+        <field name="model">x_pi_line</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="x_kategori" type="row"/>
+                <field name="x_bulan" type="col"/>
+                <field name="x_qty" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_x_pi_line_search" model="ir.ui.view">
+        <field name="name">x_pi_line.search</field>
+        <field name="model">x_pi_line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_po"/>
+                <field name="x_kunci"/>
+                <field name="x_vendor"/>
+                <field name="x_product_id"/>
+                <field name="x_bulan"/>
+                <filter name="counted" string="Counted" domain="[('x_hit', '=', True)]"/>
+                <filter name="notcounted" string="Not Counted" domain="[('x_hit', '=', False)]"/>
+                <filter name="newprod" string="New Product (no 2025 price)" domain="[('x_harga_dasar', '=', 0)]"/>
+                <separator/>
+                <filter name="high" string="PI &gt; 1.3" domain="[('x_pi', '&gt;', 1.3)]"/>
+                <filter name="low" string="PI &lt; 0.8" domain="[('x_pi', '&lt;', 0.8), ('x_pi', '&gt;', 0)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_month" string="Month" context="{'group_by': 'x_bulan'}"/>
+                    <filter name="g_kat" string="Category" context="{'group_by': 'x_kategori'}"/>
+                    <filter name="g_vendor" string="Vendor" context="{'group_by': 'x_vendor'}"/>
+                    <filter name="g_kunci" string="Key" context="{'group_by': 'x_kunci'}"/>
+                    <filter name="g_src" string="Base Source" context="{'group_by': 'x_sumber'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_price_index" model="ir.actions.act_window">
+        <field name="name">Price Index</field>
+        <field name="res_model">x_pi_report</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Create a calculation: fill in Period From / To (last receipt date), then click Calculate.</p></field>
+    </record>
+</odoo>

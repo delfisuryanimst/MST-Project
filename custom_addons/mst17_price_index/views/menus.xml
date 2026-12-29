@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_price_index" name="Price Index" parent="purchase.purchase_report_main" action="action_price_index"
+              groups="group_price_index" sequence="60"/>
+    <menuitem id="menu_price_index_config" name="Price Index" parent="purchase.menu_purchase_config" groups="group_price_index" sequence="90"/>
+    <menuitem id="menu_price_index_base" name="Base Prices 2025" parent="menu_price_index_config" action="action_price_index_base" sequence="1"/>
+    <menuitem id="menu_price_index_conv" name="kg Conversion" parent="menu_price_index_config" action="action_price_index_conv" sequence="2"/>
+    <menuitem id="menu_price_index_exclude" name="Exclusions" parent="menu_price_index_config" action="action_price_index_exclude" sequence="3"/>
+</odoo>

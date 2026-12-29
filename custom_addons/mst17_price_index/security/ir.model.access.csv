@@ -1,0 +1,10 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_x_pi_report_user,x_pi_report user,model_x_pi_report,group_price_index,1,1,1,1
+access_x_pi_month_user,x_pi_month user,model_x_pi_month,group_price_index,1,1,1,1
+access_x_pi_line_user,x_pi_line user,model_x_pi_line,group_price_index,1,1,1,1
+access_x_pi_base_user,x_pi_base user,model_x_pi_base,group_price_index,1,0,0,0
+access_x_pi_base_admin,x_pi_base admin,model_x_pi_base,group_price_index_admin,1,1,1,1
+access_x_pi_conv_user,x_pi_conv user,model_x_pi_conv,group_price_index,1,0,0,0
+access_x_pi_conv_admin,x_pi_conv admin,model_x_pi_conv,group_price_index_admin,1,1,1,1
+access_x_pi_exclude_user,x_pi_exclude user,model_x_pi_exclude,group_price_index,1,0,0,0
+access_x_pi_exclude_admin,x_pi_exclude admin,model_x_pi_exclude,group_price_index_admin,1,1,1,1

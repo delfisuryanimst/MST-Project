@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_x_pi_base_tree" model="ir.ui.view">
+        <field name="name">x_pi_base.tree</field>
+        <field name="model">x_pi_base</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="x_tipe"/>
+                <field name="x_kategori"/>
+                <field name="x_kunci"/>
+                <field name="x_vendor"/>
+                <field name="x_uom"/>
+                <field name="x_proses"/>
+                <field name="x_jasa" optional="hide"/>
+                <field name="x_harga"/>
+                <field name="x_n" optional="show"/>
+                <field name="x_konv" optional="hide"/>
+                <field name="x_sumber" optional="show"/>
+                <field name="x_urutan" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_pi_base_search" model="ir.ui.view">
+        <field name="name">x_pi_base.search</field>
+        <field name="model">x_pi_base</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_kunci"/>
+                <field name="x_vendor"/>
+                <filter name="used" string="Already used" domain="[('x_tipe', '=', 'used')]"/>
+                <filter name="pareto" string="Pareto" domain="[('x_tipe', '=', 'pareto')]"/>
+                <filter name="gp" string="PO 2025 GP" domain="[('x_tipe', 'in', ['gp_item', 'gp_makloon'])]"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_tipe" string="Type" context="{'group_by': 'x_tipe'}"/>
+                    <filter name="g_kat" string="Category" context="{'group_by': 'x_kategori'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_x_pi_conv_tree" model="ir.ui.view">
+        <field name="name">x_pi_conv.tree</field>
+        <field name="model">x_pi_conv</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="x_kunci"/>
+                <field name="x_faktor"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_pi_exclude_tree" model="ir.ui.view">
+        <field name="name">x_pi_exclude.tree</field>
+        <field name="model">x_pi_exclude</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="x_ref"/>
+                <field name="x_harga"/>
+                <field name="x_alasan"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_price_index_base" model="ir.actions.act_window">
+        <field name="name">Price Index Base Prices 2025</field>
+        <field name="res_model">x_pi_base</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <record id="action_price_index_conv" model="ir.actions.act_window">
+        <field name="name">Price Index kg Conversion</field>
+        <field name="res_model">x_pi_conv</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <record id="action_price_index_exclude" model="ir.actions.act_window">
+        <field name="name">Price Index Exclusions</field>
+        <field name="res_model">x_pi_exclude</field>
+        <field name="view_mode">tree</field>
+    </record>
+</odoo>
