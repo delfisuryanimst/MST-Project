@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_coordinator" model="res.groups">
+        <field name="name">MST: Koordinator &amp; Group Leader Gudang</field>
+        <field name="category_id" ref="base.module_category_inventory_inventory"/>
+        <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="comment">Can allow a WH/IN to be validated with rolls that were not scanned.</field>
+    </record>
+</odoo>

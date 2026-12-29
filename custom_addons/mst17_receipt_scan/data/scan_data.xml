@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Run by MST Mobile with context {'active_model': 'stock.picking', 'active_id': WH/IN, 'x_tags': [EPC or QR text], 'x_via': 'rfid' or 'qr'}. -->
+    <record id="action_scan_receipt" model="ir.actions.server">
+        <field name="name">Scan WH/IN (MST Mobile)</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="state">code</field>
+        <field name="code">action = {'x_hasil': (record or records)[:1]._x_scan_receipt(env.context.get('x_tags') or [], env.context.get('x_via') or 'rfid')}</field>
+    </record>
+    <data noupdate="1">
+        <record id="param_scan_from" model="ir.config_parameter">
+            <field name="key">x_scan_wajib_sejak</field>
+            <field name="value">2999-01-01</field>
+        </record>
+    </data>
+</odoo>

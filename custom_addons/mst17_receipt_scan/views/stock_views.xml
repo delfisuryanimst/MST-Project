@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="x_stock_picking_form_scan" model="ir.ui.view">
+        <field name="name">stock.picking.form.x_scan</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_x_allow_without_scan" type="object" string="Allow without Scan"
+                        groups="mst17_receipt_scan.group_coordinator"
+                        invisible="picking_type_code != 'incoming' or state in ('done', 'cancel') or x_scan_izin or not x_scan_info"
+                        confirm="Allow this receipt to be validated with rolls that are not scanned? Make sure the reason is written."/>
+            </xpath>
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="x_scan_info" invisible="not x_scan_info" decoration-success="x_scan_izin" decoration-warning="not x_scan_izin"/>
+                <field name="x_scan_izin" invisible="1"/>
+                <field name="x_scan_alasan" groups="mst17_receipt_scan.group_coordinator" readonly="x_scan_izin"
+                       invisible="picking_type_code != 'incoming' or state in ('done', 'cancel') and not x_scan_alasan"
+                       placeholder="Written by the Coordinator / Group Leader to allow it without scan"/>
+                <field name="x_scan_izin_by" invisible="not x_scan_izin"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="x_stock_move_line_scan" model="ir.ui.view">
+        <field name="name">stock.move.line.detailed.x_scan</field>
+        <field name="model">stock.move.line</field>
+        <field name="inherit_id" ref="stock.view_stock_move_line_operation_tree"/>
+        <field name="arch" type="xml">
+            <field name="lot_name" position="after">
+                <field name="x_scan_ok" optional="show"/>
+                <field name="x_scan_via" optional="hide"/>
+                <field name="x_scan_by" optional="hide"/>
+                <field name="x_scan_at" optional="hide"/>
+            </field>
+        </field>
+    </record>
+</odoo>
