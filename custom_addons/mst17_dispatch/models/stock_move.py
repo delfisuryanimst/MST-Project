@@ -22,15 +22,22 @@ class StockMove(models.Model):
         self.picking_id.filtered(lambda p: p.state == 'cancel' and p.x_status_kirim == 'perintah').x_status_kirim = 'cancel'
         return res
 
+    def _x_to_secondary(self, qty):
+        """Qty of the line in the product's Secondary UoM, half rounded up. None when the units can not be converted."""
+        sec = self.product_id.sh_secondary_uom
+        if not sec or not self.product_uom or self.product_uom.category_id != sec.category_id:
+            return None
+        converted = self.product_uom._compute_quantity(qty, sec, round=False)
+        return int(converted * 100 + (0.5 if converted >= 0 else -0.5)) / 100.0
+
     def _x_fix_secondary(self):
         """Secondary Qty follows Demand / Quantity after split or move (live module sh_secondary_unit)."""
         if 'sh_sec_qty' not in self._fields:
             return
         for m in self:
-            sec = m.product_id.sh_secondary_uom
-            if m.product_id.sh_is_secondary_unit and sec and m.product_uom.category_id == sec.category_id:
-                q = round(m.product_uom._compute_quantity(m.product_uom_qty, sec, round=False), 2)
-                d = round(m.product_uom._compute_quantity(m.quantity, sec, round=False), 2)
+            q = m._x_to_secondary(m.product_uom_qty) if m.product_id.sh_is_secondary_unit else None
+            if q is not None:
+                d = m._x_to_secondary(m.quantity)
                 # SQL: an ORM write would resync Demand
                 self.env.cr.execute('UPDATE stock_move SET sh_sec_qty = %s, sh_sec_done_qty = %s WHERE id = %s', (q, d, m.id))
         self.invalidate_recordset(['sh_sec_qty', 'sh_sec_done_qty'])
