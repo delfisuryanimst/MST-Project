@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_x_move_reserved_form" model="ir.ui.view">
+        <field name="name">x_move_reserved.form</field>
+        <field name="model">x_move_reserved</field>
+        <field name="arch" type="xml">
+            <form string="Move Reserved Rolls" create="0" edit="1">
+                <sheet>
+                    <div class="alert alert-info" role="alert">Moves the rolls to one bin with an internal transfer. They stay reserved for this delivery, and the delivery is not validated.
+                        Keep all rolls of one order together: remove a roll from the list only if it must stay behind.</div>
+                    <group>
+                        <group>
+                            <field name="x_picking_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="x_partner_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="x_info" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="x_root_id" invisible="1"/>
+                            <field name="x_done" invisible="1"/>
+                            <field name="x_all_lot_ids" invisible="1"/>
+                            <field name="x_dest_id" required="1" readonly="x_done" options="{'no_create': True, 'no_open': True}"
+                                   domain="[('id', 'child_of', x_root_id), ('usage', '=', 'internal'), ('child_ids', '=', False), ('name', '!=', 'DICARI'), ('complete_name', 'not like', '/QC0500'), ('complete_name', 'not like', '/SAM0500')]"/>
+                            <field name="x_move_id" readonly="1" invisible="not x_done"/>
+                        </group>
+                    </group>
+                    <field name="x_lot_ids" readonly="x_done" domain="[('id', 'in', x_all_lot_ids)]" options="{'no_create': True}">
+                        <tree create="0" edit="0">
+                            <field name="name"/>
+                            <field name="product_id"/>
+                        </tree>
+                    </field>
+                </sheet>
+                <footer>
+                    <button name="action_x_move" type="object" string="Move and Keep Reserved" class="btn-primary" invisible="x_done"
+                            confirm="Move these rolls to the chosen bin? They stay reserved for this delivery."/>
+                    <button string="Close" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_x_move_reserved_wms,x_move_reserved wms,model_x_move_reserved,mst17_stock_opname.group_opname_wms,1,1,1,1
