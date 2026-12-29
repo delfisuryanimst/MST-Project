@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="x_subcontracting_form_vendor_promise_mst" model="ir.ui.view">
+        <field name="name">x_subcontracting_form_vendor_promise_mst</field>
+        <field name="model">subcontracting</field>
+        <field name="inherit_id" ref="tama_subcon.subcontracting_form_view"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='subcon_line_ids']/tree/field[@name='expected_arrival_date']" position="after">
+                <field name="x_vendor_promise_date_subcon_2" readonly="state != 'draft'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="subcontracting_line_custom_tree" model="ir.ui.view">
+        <field name="name">Subcontracting Line Custom Tree</field>
+        <field name="model">subcontracting.line</field>
+        <field name="arch" type="xml">
+            <tree string="Subcontracting Lines Analysis" editable="bottom">
+                <field name="subcon_id" string="Reference"/>
+                <field name="product_id"/>
+                <field name="quantity"/>
+                <field name="quantity_produced"/>
+                <field name="remaining_qty"/>
+                <field name="uom_id"/>
+                <field name="expected_arrival_date"/>
+                <field name="x_vendor_promise_date_subcon_2" readonly="1"/>
+                <field name="state"/>
+                <field name="vendor_state"/>
+                <field name="remarks"/>
+                <field name="company_id" column_invisible="1"/>
+                <field name="product_uom_category_id" column_invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_subcontracting_line_analysis" model="ir.actions.act_window">
+        <field name="name">Subcontracting Line Analysis</field>
+        <field name="res_model">subcontracting.line</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="subcontracting_line_custom_tree"/>
+    </record>
+
+    <menuitem id="menu_subcontracting_line" name="Subcontracting Line" parent="tama_subcon.menu_purchase_subcon"
+              action="action_subcontracting_line_analysis" sequence="10"/>
+
+    <record id="action_fill_old_vendor_promise_date" model="ir.actions.server">
+        <field name="name">Fill Old Vendor Promise Date</field>
+        <field name="model_id" ref="tama_subcon.model_subcontracting"/>
+        <field name="binding_model_id" ref="tama_subcon.model_subcontracting"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="state">code</field>
+        <field name="code">for line in records.subcon_line_ids:
+    if not line.x_vendor_promise_date_subcon_2 and line.expected_arrival_date:
+        line.write({'x_vendor_promise_date_subcon_2': line.expected_arrival_date})</field>
+    </record>
+</odoo>
