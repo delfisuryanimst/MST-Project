@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_x_greige_bgrade_tree" model="ir.ui.view">
+        <field name="name">x_greige_bgrade.tree</field>
+        <field name="model">x_greige_bgrade</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom" decoration-danger="x_po_check in ('not_found', 'not_hakatex')">
+                <field name="x_hk_po_id" required="1" options="{'no_create': True, 'no_open': True}"/>
+                <field name="x_po_name" column_invisible="1"/>
+                <field name="x_po_products" column_invisible="1"/>
+                <field name="x_product_id" required="1" domain="[('id', 'in', x_po_products)]" options="{'no_create': True, 'no_open': True}"/>
+                <field name="x_po_check" optional="hide" widget="badge" decoration-success="x_po_check == 'ok'" decoration-danger="x_po_check in ('not_found', 'not_hakatex')"/>
+                <field name="x_qty" sum="Total"/>
+                <field name="x_note"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_greige_bgrade_search" model="ir.ui.view">
+        <field name="name">x_greige_bgrade.search</field>
+        <field name="model">x_greige_bgrade</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_hk_po_id"/>
+                <field name="x_product_id"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_x_greige_manual_tree" model="ir.ui.view">
+        <field name="name">x_greige_manual.tree</field>
+        <field name="model">x_greige_manual</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom" decoration-danger="x_po_check in ('not_found', 'not_hakatex')">
+                <field name="x_hk_po_id" required="1" options="{'no_create': True, 'no_open': True}"/>
+                <field name="x_po_name" column_invisible="1"/>
+                <field name="x_po_check" optional="hide" widget="badge" decoration-success="x_po_check == 'ok'" decoration-danger="x_po_check in ('not_found', 'not_hakatex')"/>
+                <field name="x_qty" sum="Total"/>
+                <field name="x_note"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_greige_manual_search" model="ir.ui.view">
+        <field name="name">x_greige_manual.search</field>
+        <field name="model">x_greige_manual</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_hk_po_id"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_greige_bgrade" model="ir.actions.act_window">
+        <field name="name">Greige B Grade (Hakatex)</field>
+        <field name="res_model">x_greige_bgrade</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <record id="action_greige_manual" model="ir.actions.act_window">
+        <field name="name">Greige Usage Manual (Hakatex)</field>
+        <field name="res_model">x_greige_manual</field>
+        <field name="view_mode">tree</field>
+    </record>
+</odoo>

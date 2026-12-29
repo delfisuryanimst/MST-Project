@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_x_greige_bgrade_purchase,x_greige_bgrade purchase,model_x_greige_bgrade,purchase.group_purchase_user,1,1,1,1
+access_x_greige_bgrade_stock,x_greige_bgrade stock,model_x_greige_bgrade,stock.group_stock_user,1,0,0,0
+access_x_greige_manual_purchase,x_greige_manual purchase,model_x_greige_manual,purchase.group_purchase_user,1,1,1,1
+access_x_greige_manual_stock,x_greige_manual stock,model_x_greige_manual,stock.group_stock_user,1,0,0,0
+access_x_hakatex_po_purchase,x_hakatex_po purchase,model_x_hakatex_po,purchase.group_purchase_user,1,1,0,0
+access_x_hakatex_po_stock,x_hakatex_po stock,model_x_hakatex_po,stock.group_stock_user,1,1,0,0
+access_x_hakatex_shrinkage_purchase,x_hakatex_shrinkage purchase,model_x_hakatex_shrinkage,purchase.group_purchase_user,1,1,0,0
+access_x_hakatex_shrinkage_stock,x_hakatex_shrinkage stock,model_x_hakatex_shrinkage,stock.group_stock_user,1,1,0,0

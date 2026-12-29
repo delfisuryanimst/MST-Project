@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_x_hakatex_shrinkage_tree" model="ir.ui.view">
+        <field name="name">x_hakatex_shrinkage.tree</field>
+        <field name="model">x_hakatex_shrinkage</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" decoration-danger="x_grade_check == 'not_valid'">
+                <field name="x_name"/>
+                <field name="x_po_date" optional="show"/>
+                <field name="x_vendor_id" optional="hide"/>
+                <field name="x_contact_ref" optional="hide"/>
+                <field name="x_line_no"/>
+                <field name="x_product_id"/>
+                <field name="x_tags" optional="hide"/>
+                <field name="x_uom" optional="hide"/>
+                <field name="x_demand" sum="Total"/>
+                <field name="x_qty_greige" sum="Total"/>
+                <field name="x_greige_src" optional="hide"/>
+                <field name="x_out_greige" optional="show"/>
+                <field name="x_out_greige_qty" optional="hide"/>
+                <field name="x_out_greige_uom" optional="hide"/>
+                <field name="x_reference" optional="show"/>
+                <field name="x_source_loc" optional="hide"/>
+                <field name="x_status" optional="hide"/>
+                <field name="x_last_updated" optional="hide"/>
+                <field name="x_qty_a1" optional="hide" sum="Total"/>
+                <field name="x_qty_a0" optional="show" sum="Total"/>
+                <field name="x_qty_as" optional="hide" sum="Total"/>
+                <field name="x_qty_a2" optional="hide" sum="Total"/>
+                <field name="x_qty_b_recv" optional="hide" sum="Total"/>
+                <field name="x_bgrade_greige" optional="show" sum="Total"/>
+                <field name="x_bgrade_greige_pct" optional="show" string="% Greige B Grade"/>
+                <field name="x_qty_b" optional="show" sum="Total"/>
+                <field name="x_qty_bs" optional="show" sum="Total"/>
+                <field name="x_finish" sum="Total"/>
+                <field name="x_qty_to_test" optional="show" sum="Total"/>
+                <field name="x_yard_counter" optional="show" sum="Total"/>
+                <field name="x_pass" optional="hide" sum="Total"/>
+                <field name="x_down" optional="show" sum="Total"/>
+                <field name="x_qc_bs" optional="show" sum="Total"/>
+                <field name="x_difference" optional="hide" sum="Total"/>
+                <field name="x_qc_shared" optional="hide"/>
+                <field name="x_qty_return" optional="show" sum="Total"/>
+                <field name="x_qty_admin_return" optional="hide" sum="Total"/>
+                <field name="x_shrinkage_pct" string="% Shrinkage"/>
+                <field name="x_b_bs_finish" optional="show" sum="Total"/>
+                <field name="x_b_bs_finish_pct" string="% B + BS Grade (Finish)"/>
+                <field name="x_remarks" optional="hide"/>
+                <field name="x_grade_check" widget="badge" decoration-success="x_grade_check == 'valid'" decoration-danger="x_grade_check == 'not_valid'"/>
+                <field name="x_po_receipt" optional="show"/>
+                <field name="x_calc_at" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_hakatex_shrinkage_pivot" model="ir.ui.view">
+        <field name="name">x_hakatex_shrinkage.pivot</field>
+        <field name="model">x_hakatex_shrinkage</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="x_po_date" interval="month" type="row"/>
+                <field name="x_qty_greige" type="measure"/>
+                <field name="x_finish" type="measure"/>
+                <field name="x_down" type="measure"/>
+                <field name="x_qc_bs" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_x_hakatex_shrinkage_search" model="ir.ui.view">
+        <field name="name">x_hakatex_shrinkage.search</field>
+        <field name="model">x_hakatex_shrinkage</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_name"/>
+                <field name="x_product_id"/>
+                <field name="x_reference"/>
+                <field name="x_tags"/>
+                <filter name="f_nv" string="Grade Not Valid" domain="[('x_grade_check', '=', 'not_valid')]"/>
+                <filter name="f_v" string="Grade Valid" domain="[('x_grade_check', '=', 'valid')]"/>
+                <filter name="f_nr" string="No Receipt" domain="[('x_grade_check', '=', 'no_receipt')]"/>
+                <separator/>
+                <filter name="f_ret" string="Has Returns" domain="['|', ('x_qty_return', '!=', 0), ('x_qty_admin_return', '!=', 0)]"/>
+                <filter name="f_nogrg" string="No Greige Qty" domain="[('x_qty_greige', '=', 0)]"/>
+                <filter name="f_gman" string="Manual Greige" domain="[('x_greige_src', '=', 'Manual')]"/>
+                <separator/>
+                <filter name="f_date" string="PO Date" date="x_po_date"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_po" string="Purchase Order" context="{'group_by': 'x_name'}"/>
+                    <filter name="g_prod" string="Product" context="{'group_by': 'x_product_id'}"/>
+                    <filter name="g_check" string="Grade Check" context="{'group_by': 'x_grade_check'}"/>
+                    <filter name="g_month" string="PO Month" context="{'group_by': 'x_po_date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hakatex_shrinkage" model="ir.actions.act_window">
+        <field name="name">Hakatex Shrinkage</field>
+        <field name="res_model">x_hakatex_shrinkage</field>
+        <field name="view_mode">tree,pivot</field>
+    </record>
+</odoo>

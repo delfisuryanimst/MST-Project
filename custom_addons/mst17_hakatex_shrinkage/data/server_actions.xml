@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_recalculate_shrinkage" model="ir.actions.server">
+        <field name="name">Recalculate Hakatex Shrinkage</field>
+        <field name="model_id" ref="model_x_hakatex_shrinkage"/>
+        <field name="binding_model_id" ref="model_x_hakatex_shrinkage"/>
+        <field name="binding_view_types">list</field>
+        <field name="state">code</field>
+        <field name="code">model.action_x_recalculate()</field>
+    </record>
+
+    <!-- Menu entries: refresh first, then open the list -->
+    <record id="action_open_shrinkage" model="ir.actions.server">
+        <field name="name">Hakatex Shrinkage - Open</field>
+        <field name="model_id" ref="model_x_hakatex_shrinkage"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_x_open()</field>
+    </record>
+
+    <record id="action_open_bgrade" model="ir.actions.server">
+        <field name="name">Greige B Grade (Hakatex) - Open</field>
+        <field name="model_id" ref="model_x_hakatex_po"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_x_open_bgrade()</field>
+    </record>
+
+    <record id="action_open_manual" model="ir.actions.server">
+        <field name="name">Greige Usage Manual (Hakatex) - Open</field>
+        <field name="model_id" ref="model_x_hakatex_po"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_x_open_manual()</field>
+    </record>
+</odoo>
