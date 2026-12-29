@@ -1,6 +1,6 @@
 {
     "name": "MST Blanket Order",
-    "version": "17.0.1.4.0",
+    "version": "17.0.1.4.1",
     "summary": "Sales and Purchase Blanket Orders set up like the live system, with Book Stock on the blanket",
     "description": """
 Blanket Order

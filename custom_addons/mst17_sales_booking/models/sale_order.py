@@ -27,7 +27,10 @@ class SaleOrder(models.Model):
         lines = self._lines_to_book()
         if not lines:
             raise UserError(_("All stockable products of this quotation are already booked."))
-        return self.env["stock.reservation"].create([{
+        # Sales may not create reservations themselves: the right to edit the quotation is enough.
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        return self.env["stock.reservation"].sudo().create([{
             "sale_order_line_id": line.id,
             "product_id": line.product_id.id,
             "product_uom_qty": self._book_qty(line),
@@ -50,13 +53,14 @@ class SaleOrder(models.Model):
 
     def action_confirm(self):
         # Free the booked stock before the delivery reserves, so the delivery can take it.
-        self.reservation_ids.filtered(lambda r: r.booking_status == "booked")._utilize()
+        # sudo: a colleague may confirm the order; the write on the order itself is checked by Odoo.
+        self.sudo().reservation_ids.filtered(lambda r: r.booking_status == "booked")._utilize()
         for order in self.filtered(lambda o: o.booking_id.state == "booked"):
             order.booking_id._utilize(order.order_line)
         return super().action_confirm()
 
     def _action_cancel(self):
-        self.reservation_ids.filtered(lambda r: r.booking_status == "booked")._release_all()
+        self.sudo().reservation_ids.filtered(lambda r: r.booking_status == "booked")._release_all()
         return super()._action_cancel()
 
 

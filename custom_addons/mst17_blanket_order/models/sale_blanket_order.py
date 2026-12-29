@@ -33,7 +33,10 @@ class SaleBlanketOrder(models.Model):
         lines = self._lines_to_book()
         if not lines:
             raise UserError(_("All stockable products of this blanket order are already booked."))
-        return self.env["stock.reservation"].create([{
+        # Sales may not create reservations themselves: the right to edit the blanket order is enough.
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        return self.env["stock.reservation"].sudo().create([{
             "blanket_line_id": line.id,
             "product_id": line.product_id.id,
             "product_uom_qty": line.remaining_uom_qty,
@@ -53,7 +56,7 @@ class SaleBlanketOrder(models.Model):
         }
 
     def _release_bookings(self):
-        self._blanket_bookings().filtered(lambda r: r.booking_status == "booked")._release_all()
+        self.sudo()._blanket_bookings().filtered(lambda r: r.booking_status == "booked")._release_all()
 
     def action_cancel(self):
         res = super().action_cancel()

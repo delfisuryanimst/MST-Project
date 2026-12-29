@@ -1,6 +1,6 @@
 {
     "name": "MST Sales Booking",
-    "version": "17.0.1.6.1",
+    "version": "17.0.1.7.0",
     "summary": "Hold stock for a customer while the sale is still being negotiated",
     "description": """
 Sales Booking
@@ -23,6 +23,10 @@ The booking model is named stock.reservation like live. Inventory > Reporting > 
 open bookings of the product.
 
 A daily job releases bookings past their validity date.
+
+Access on stock reservations, like live: sales read all of them but only release or change their own,
+the Validity Date is read-only for users without Inventory rights, and Inventory users may change all.
+Sales have a read-only list in Sales > Orders > Stock Reservations.
 """,
     "category": "Sales/Sales",
     "author": "Delf",

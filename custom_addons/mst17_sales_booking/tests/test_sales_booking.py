@@ -1,7 +1,9 @@
 from datetime import timedelta
 
+from lxml import etree
+
 from odoo import Command, fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 
 
@@ -105,6 +107,63 @@ class TestSalesBooking(TransactionCase):
         self.env["stock.reservation"]._cron_release_expired()
         self.assertEqual(expired.reservation_ids.booking_status, "released")
         self.assertEqual(self._free(), 100)
+
+    def _user(self, login, *groups):
+        return self.env["res.users"].with_context(no_reset_password=True).create({
+            "login": login, "name": login,
+            "groups_id": [Command.set([self.env.ref(g).id for g in ("base.group_user",) + groups])]})
+
+    def _release_as(self, user, reservation, qty):
+        self.env["mst.stock.reservation.release"].with_user(user).create(
+            {"reservation_id": reservation.id, "qty": qty}).action_release()
+
+    def test_sales_release_only_own_reservation(self):
+        order = self._order(30)
+        order.user_id = self.sales
+        order.with_user(self.sales).action_book_stock()
+        reservation = order.reservation_ids
+        self._release_as(self.sales, reservation, 5)
+        self.assertEqual(reservation.remaining_qty, 25)
+        for group in ("sales_team.group_sale_salesman", "sales_team.group_sale_salesman_all_leads",
+                      "sales_team.group_sale_manager"):
+            other = self._user("other_" + group, group)
+            found = self.env["stock.reservation"].with_user(other).search([("id", "=", reservation.id)])
+            self.assertEqual(found.product_uom_qty, 30)  # everyone reads
+            with self.assertRaises(AccessError):
+                self._release_as(other, reservation, 5)
+            with self.assertRaises(AccessError):
+                found.date_validity = fields.Date.today()
+        for user in (self.sales, other):
+            with self.assertRaises(AccessError):
+                reservation.with_user(user).copy()
+            with self.assertRaises(AccessError):
+                reservation.with_user(user).unlink()
+        self._release_as(self._user("booking_stock", "stock.group_stock_user"), reservation, 25)
+        self.assertEqual(reservation.booking_status, "released")
+
+    def test_colleague_books_confirms_and_cancels(self):
+        """The order right decides on the order buttons, not the salesperson of the reservation."""
+        colleague = self._user("colleague", "sales_team.group_sale_salesman_all_leads")
+        for action, status in (("action_confirm", "done"), ("_action_cancel", "released")):
+            order = self._order(10)
+            order.user_id = self.sales
+            order.with_user(colleague).action_book_stock()
+            getattr(order.with_user(colleague), action)()
+            self.assertEqual(order.reservation_ids.booking_status, status)
+        order = self._order(10)
+        order.user_id = colleague
+        with self.assertRaises(AccessError):
+            order.with_user(self.sales).action_book_stock()
+
+    def test_validity_date_read_only_for_sales(self):
+        view = self.env.ref("mst17_sales_booking.stock_reservation_form")
+        stock = self._user("validity_stock", "stock.group_stock_user")
+        for user, readonly in ((self.sales, "1"), (stock, "booking_status != 'booked'")):
+            arch = etree.fromstring(self.env["stock.reservation"].with_user(user).get_view(view.id, "form")["arch"])
+            nodes = arch.xpath("//field[@name='date_validity']")
+            self.assertEqual([n.get("readonly") for n in nodes], [readonly])
+        menu = self.env.ref("mst17_sales_booking.menu_stock_reservation_sales")
+        self.assertIn(menu.id, self.env["ir.ui.menu"].with_user(self.sales)._visible_menu_ids())
 
     def _booked(self):
         self.product.invalidate_recordset(["reservation_count"])
