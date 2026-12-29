@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Live: server actions 1135 / 1136, Action menu on transfers (list and form), no group -->
+    <record id="action_check_secondary" model="ir.actions.server">
+        <field name="name">Check Secondary Qty</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="state">code</field>
+        <field name="code">action = model.action_x_check_secondary()</field>
+    </record>
+    <record id="action_fix_secondary" model="ir.actions.server">
+        <field name="name">Fix Secondary Qty</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_fix_secondary()</field>
+    </record>
+</odoo>
