@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="x_stock_picking_roll_input" model="ir.ui.view">
+        <field name="name">stock.picking.form.x_input_roll</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="quality_control.view_picking_form_inherit_qc"/>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='k3l']" position="after">
+                <field name="x_roll_info" optional="show" column_invisible="parent.picking_type_code != 'incoming'"/>
+                <button name="action_x_roll_input" type="object" icon="fa-tags" title="Roll Input (make labels)"
+                        column_invisible="parent.picking_type_code != 'incoming'" invisible="parent.state in ('done', 'cancel')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="x_stock_lot_form_epc" model="ir.ui.view">
+        <field name="name">stock.lot.form.x_epc</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/group" position="after">
+                <group string="Label &amp; EPC" name="x_label">
+                    <field name="x_epc" readonly="1"/>
+                    <field name="x_k3l"/>
+                    <field name="x_label_count"/>
+                    <field name="x_label_batch_id"/>
+                    <field name="x_lot_asal_id"/>
+                    <field name="x_lot_lama"/>
+                    <field name="x_epc_lama"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="x_stock_lot_search_epc" model="ir.ui.view">
+        <field name="name">stock.lot.search.x_epc</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.search_product_lot_filter"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="x_epc"/>
+                <field name="x_lot_lama"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="action_x_roll_input" model="ir.actions.server">
+        <field name="name">Roll Input</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_view_types">form</field>
+        <field name="groups_id" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_roll_input()</field>
+    </record>
+
+    <record id="action_x_upload_label" model="ir.actions.server">
+        <field name="name">Upload Lots &amp; EPC</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_view_types">form</field>
+        <field name="groups_id" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_upload_label()</field>
+    </record>
+
+    <record id="action_x_print_label" model="ir.actions.server">
+        <field name="name">Print Label</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_view_types">form</field>
+        <field name="groups_id" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_print_label()</field>
+    </record>
+
+    <record id="action_x_reprint_label" model="ir.actions.server">
+        <field name="name">Reprint Label</field>
+        <field name="model_id" ref="stock.model_stock_lot"/>
+        <field name="binding_model_id" ref="stock.model_stock_lot"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="groups_id" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_x_reprint_label()</field>
+    </record>
+</odoo>

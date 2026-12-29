@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="seq_x_label_batch" model="ir.sequence">
+            <field name="name">Label Batch</field>
+            <field name="code">x.label.batch</field>
+            <field name="prefix">LBL/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
+        <!-- Last 11 digits of a Non-Denim EPC. -->
+        <record id="seq_x_epc" model="ir.sequence">
+            <field name="name">EPC Number</field>
+            <field name="code">x.epc.seq</field>
+            <field name="padding">11</field>
+            <field name="company_id" eval="False"/>
+        </record>
+        <record id="export_bartender_nondenim" model="ir.exports">
+            <field name="name">BarTender Non-Denim</field>
+            <field name="resource">x_label_line</field>
+            <field name="export_fields" eval="[(0, 0, {'name': name}) for name in (
+                'x_odoo_pid', 'x_po', 'x_item', 'x_item_name', 'x_no_lot', 'x_no_pcs', 'x_qty', 'x_k3l', 'x_serial_qr', 'x_qty2', 'x_epc')]"/>
+        </record>
+        <record id="export_bartender_denim" model="ir.exports">
+            <field name="name">BarTender Denim</field>
+            <field name="resource">x_label_line</field>
+            <field name="export_fields" eval="[(0, 0, {'name': name}) for name in (
+                'x_odoo_pid', 'x_po', 'x_item', 'x_item_name', 'x_no_lot', 'x_no_pcs', 'x_grade', 'x_set', 'x_beam', 'x_potong', 'x_qty', 'x_k3l', 'x_serial_qr', 'x_qty2', 'x_epc')]"/>
+        </record>
+        <record id="export_bartender_bgrade" model="ir.exports">
+            <field name="name">BarTender B Grade</field>
+            <field name="resource">x_label_line</field>
+            <field name="export_fields" eval="[(0, 0, {'name': name}) for name in (
+                'x_odoo_pid', 'x_po', 'x_item', 'x_item_name', 'x_no_lot', 'x_no_pcs', 'x_qty', 'x_k3l', 'x_serial_qr', 'x_qty2', 'x_epc', 'x_item_a')]"/>
+        </record>
+    </data>
+</odoo>
