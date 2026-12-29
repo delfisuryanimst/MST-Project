@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_fif_report" name="Report FIF &amp; OTD" parent="sale.menu_sale_report" action="action_fif_report"
+              groups="group_fif_otd" sequence="50"/>
+</odoo>

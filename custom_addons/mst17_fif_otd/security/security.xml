@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_fif_otd" model="res.groups">
+        <field name="name">MST: Report FIF &amp; OTD</field>
+        <field name="comment">Can calculate and read the FIF &amp; OTD report.</field>
+    </record>
+</odoo>

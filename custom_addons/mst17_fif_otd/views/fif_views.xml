@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_x_fif_report_tree" model="ir.ui.view">
+        <field name="name">x_fif_report.tree</field>
+        <field name="model">x_fif_report</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="x_name"/>
+                <field name="x_kelompok"/>
+                <field name="x_date_from"/>
+                <field name="x_date_to"/>
+                <field name="x_total"/>
+                <field name="x_fif100_pct" string="% FIF &gt;= 100%"/>
+                <field name="x_otd1_pct"/>
+                <field name="x_otd2_pct"/>
+                <field name="x_otdlast_pct"/>
+                <field name="x_state" widget="badge" decoration-success="x_state == 'done'"/>
+                <field name="x_dihitung_at"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_fif_report_form" model="ir.ui.view">
+        <field name="name">x_fif_report.form</field>
+        <field name="model">x_fif_report</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_x_calculate" type="object" string="Calculate" class="btn-primary"/>
+                    <button name="action_x_lines" type="object" string="Detail SO Line" invisible="x_state != 'done'"/>
+                    <button name="action_x_customers" type="object" string="Customer Table" invisible="x_state != 'done'"/>
+                    <field name="x_state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="x_name" readonly="1" placeholder="Filled automatically after Calculate"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="x_date_from" readonly="x_state == 'done'"/>
+                            <field name="x_date_to" readonly="x_state == 'done'"/>
+                            <field name="x_kelompok" widget="radio" readonly="x_state == 'done'"/>
+                        </group>
+                        <group>
+                            <field name="x_dihitung_at"/>
+                            <field name="x_dihitung_by"/>
+                        </group>
+                    </group>
+                    <group string="Measurement" invisible="x_state != 'done'">
+                        <group>
+                            <field name="x_total"/>
+                            <field name="x_fif100"/>
+                            <field name="x_fif100_pct" string="% FIF &gt;= 100%"/>
+                            <field name="x_fiflt100"/>
+                            <field name="x_fiflt100_pct"/>
+                            <field name="x_selesai"/>
+                            <field name="x_selesai_pct"/>
+                            <field name="x_bo"/>
+                        </group>
+                        <group>
+                            <field name="x_otd1"/>
+                            <field name="x_otd1_pct" string="% OTD 1 (of FIF &lt; 100% with BO)"/>
+                            <field name="x_otd2"/>
+                            <field name="x_otd2_pct" string="% OTD 2"/>
+                            <field name="x_otdlast"/>
+                            <field name="x_otdlast_pct" string="% OTD Last"/>
+                        </group>
+                        <group>
+                            <field name="x_qty_req"/>
+                            <field name="x_qty_first"/>
+                            <field name="x_fif_qty_pct"/>
+                        </group>
+                        <group>
+                            <field name="x_qty_bo1"/>
+                            <field name="x_qty_bo2"/>
+                            <field name="x_qty_last"/>
+                        </group>
+                    </group>
+                    <field name="x_catatan" placeholder="Notes (optional)"/>
+                    <div class="text-muted small">Period = last delivery date of the SO (WIB). FDD rules: First = delivered up to Customer Req Date; BO 1 = +7 days; BO 2 = +7 days; Last = afterwards; WH/OUT with note RETUR ADMIN is excluded. % OTD is calculated from SO lines with FIF &lt; 100% that have a BO. Measurement definitions pending PPIC approval.</div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_x_fif_line_tree" model="ir.ui.view">
+        <field name="name">x_fif_line.tree</field>
+        <field name="model">x_fif_line</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="x_name"/>
+                <field name="x_mto" optional="show"/>
+                <field name="x_product_id"/>
+                <field name="x_partner_id"/>
+                <field name="x_team_id" optional="show"/>
+                <field name="x_po_date" optional="hide"/>
+                <field name="x_req_date"/>
+                <field name="x_lt" optional="hide"/>
+                <field name="x_req_qty" sum="Total"/>
+                <field name="x_last_date" optional="show"/>
+                <field name="x_fif_qty" widget="percentage" optional="hide"/>
+                <field name="x_qty_delivered" optional="hide"/>
+                <field name="x_first_date" optional="show"/>
+                <field name="x_first_qty" sum="Total"/>
+                <field name="x_fif_pct" widget="percentage"/>
+                <field name="x_sisa" optional="hide"/>
+                <field name="x_first_status" optional="hide"/>
+                <field name="x_bo1_date" optional="show"/>
+                <field name="x_second_date" optional="hide"/>
+                <field name="x_second_qty" optional="show"/>
+                <field name="x_sisa_bo1" optional="hide"/>
+                <field name="x_otd1_txt"/>
+                <field name="x_second_status" optional="hide"/>
+                <field name="x_bo2_date" optional="hide"/>
+                <field name="x_third_date" optional="hide"/>
+                <field name="x_third_qty" optional="hide"/>
+                <field name="x_sisa_bo2" optional="hide"/>
+                <field name="x_otd2_txt"/>
+                <field name="x_third_status" optional="hide"/>
+                <field name="x_total_actual" optional="hide"/>
+                <field name="x_otdlast_txt"/>
+                <field name="x_fif_final" widget="percentage"/>
+                <field name="x_otd_final_txt"/>
+                <field name="x_user_id" optional="hide"/>
+                <field name="x_last_line_date" optional="hide"/>
+                <field name="x_hasil" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_x_fif_line_pivot" model="ir.ui.view">
+        <field name="name">x_fif_line.pivot</field>
+        <field name="model">x_fif_line</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="x_partner_id" type="row"/>
+                <field name="x_n" type="measure"/>
+                <field name="x_n_fif100" type="measure"/>
+                <field name="x_n_otd1" type="measure"/>
+                <field name="x_n_otd2" type="measure"/>
+                <field name="x_n_otdlast" type="measure"/>
+                <field name="x_req_qty" type="measure"/>
+                <field name="x_first_qty" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_x_fif_line_graph" model="ir.ui.view">
+        <field name="name">x_fif_line.graph</field>
+        <field name="model">x_fif_line</field>
+        <field name="arch" type="xml">
+            <graph type="pie">
+                <field name="x_hasil"/>
+                <field name="x_n" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_x_fif_line_search" model="ir.ui.view">
+        <field name="name">x_fif_line.search</field>
+        <field name="model">x_fif_line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="x_name"/>
+                <field name="x_partner_id"/>
+                <field name="x_product_id"/>
+                <field name="x_team_id"/>
+                <field name="x_user_id"/>
+                <field name="x_mto"/>
+                <filter name="fif100" string="FIF &gt;= 100%" domain="[('x_n_fif100', '=', 1)]"/>
+                <filter name="fiflt" string="FIF &lt; 100%" domain="[('x_n_fiflt100', '=', 1)]"/>
+                <filter name="selesai" string="Considered Complete" domain="[('x_n_selesai', '=', 1)]"/>
+                <separator/>
+                <filter name="otd1" string="OTD 1" domain="[('x_n_otd1', '=', 1)]"/>
+                <filter name="otd2" string="OTD 2" domain="[('x_n_otd2', '=', 1)]"/>
+                <filter name="otdlast" string="OTD Last" domain="[('x_n_otdlast', '=', 1)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="g_cust" string="Customer" context="{'group_by': 'x_partner_id'}"/>
+                    <filter name="g_team" string="Sales Team" context="{'group_by': 'x_team_id'}"/>
+                    <filter name="g_user" string="Salesperson" context="{'group_by': 'x_user_id'}"/>
+                    <filter name="g_mto" string="MTO/MTS" context="{'group_by': 'x_mto'}"/>
+                    <filter name="g_hasil" string="Result" context="{'group_by': 'x_hasil'}"/>
+                    <filter name="g_month" string="Last Delivery Month" context="{'group_by': 'x_last_month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_fif_report" model="ir.actions.act_window">
+        <field name="name">Report FIF &amp; OTD</field>
+        <field name="res_model">x_fif_report</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html"><p>Create a calculation: fill in the Period (last delivery date) and Group, then click Calculate.</p></field>
+    </record>
+</odoo>

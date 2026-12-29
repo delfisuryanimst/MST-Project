@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_x_fif_report_user,x_fif_report user,model_x_fif_report,group_fif_otd,1,1,1,1
+access_x_fif_line_user,x_fif_line user,model_x_fif_line,group_fif_otd,1,1,1,1
