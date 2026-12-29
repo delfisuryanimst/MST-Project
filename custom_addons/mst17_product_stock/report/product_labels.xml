@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="label_barcode">
+        <div t-if="product.barcode" style="text-align: center;">
+            <div t-out="product.barcode" style="padding: 0; margin: 0 auto; display: inline-block; max-width: 95%;"
+                 t-options="{'widget': 'barcode', 'quiet': 0, 'symbology': 'auto', 'img_style': 'max-width:100%; margin: 0 auto; display: block; height:' + str(height) + 'px'}"/>
+            <div t-attf-style="font-size: {{size}}pt; text-align: center; margin-top: {{gap}}px; letter-spacing: 1px; color: #000;"
+                 t-out="product.barcode"/>
+        </div>
+    </template>
+
+    <!-- Like live: the Ready to Sell of the first variant. -->
+    <template id="label_qty">
+        <div t-attf-style="margin-top: {{gap}}px; padding-top: {{gap}}px; text-align: center; border-top: 1px dashed #000; font-size: 7.5pt; color: #000;">
+            Qty : <span t-out="product.product_variant_ids[:1].x_ready_to_sell" t-options="{'widget': 'float', 'precision': 1}"/>
+            <span t-field="product.uom_id.name"/>
+        </div>
+    </template>
+
+    <template id="report_label_dymo_clean_qr">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="product">
+                <div class="o_label_sheet o_label_dymo" style="width: 100%; max-width: 100%; padding: 2px 4px; margin: 0; page-break-inside: avoid; page-break-after: auto; overflow: hidden; display: block; box-sizing: border-box;">
+                    <t t-call="mst17_product_stock.label_barcode">
+                        <t t-set="height" t-value="26"/>
+                        <t t-set="size" t-value="7"/>
+                        <t t-set="gap" t-value="3"/>
+                    </t>
+                    <!-- A space after ';' lets the browser break the line there. -->
+                    <div style="margin-top: 3px; line-height: 105%; font-size: 7pt; font-weight: bold; word-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.2em;"
+                         t-out="product.display_name.split(']')[-1].strip().replace(';', '; ')"/>
+                    <t t-call="mst17_product_stock.label_qty">
+                        <t t-set="gap" t-value="2"/>
+                    </t>
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_label_dymo_denim_qr">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="product">
+                <div class="o_label_sheet o_label_dymo" style="width: 100%; max-width: 100%; padding: 1px 4px 2px 4px; margin: 0; page-break-inside: avoid; page-break-after: auto; overflow: hidden; display: block; box-sizing: border-box;">
+                    <t t-call="mst17_product_stock.label_barcode">
+                        <t t-set="height" t-value="24"/>
+                        <t t-set="size" t-value="6.5"/>
+                        <t t-set="gap" t-value="1"/>
+                    </t>
+                    <div style="margin-top: 2px; line-height: 105%; font-size: 8.5pt; font-weight: bold; word-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.1em;"
+                         t-out="product.display_name.split(']')[-1].strip()"/>
+                    <div style="margin: 1px 0; line-height: 100%; font-size: 6.5pt; font-style: italic; color: #222; word-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; max-height: 2.1em;">
+                        <span t-if="'sku_komposisi_id' in product._fields and product.sku_komposisi_id" t-field="product.sku_komposisi_id.name"/>
+                        <span t-else="" style="color: #bbb;">- No Composition Data -</span>
+                    </div>
+                    <t t-call="mst17_product_stock.label_qty">
+                        <t t-set="gap" t-value="1"/>
+                    </t>
+                    <div style="margin-top: 1px; padding-right: 2px; text-align: right; font-size: 5.5pt; color: #555; font-style: italic;"
+                         t-out="context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y %H:%M')"/>
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <record id="action_label_clean" model="ir.actions.report">
+        <field name="name">Print Label + Qty + NoDate</field>
+        <field name="model">product.template</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mst17_product_stock.report_label_dymo_clean_qr</field>
+        <field name="paperformat_id" ref="product.paperformat_label_sheet_dymo"/>
+        <field name="print_report_name">'Product Labels - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="product.model_product_template"/>
+    </record>
+
+    <record id="action_label_denim" model="ir.actions.report">
+        <field name="name">Print Label + Qty - Denim</field>
+        <field name="model">product.template</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mst17_product_stock.report_label_dymo_denim_qr</field>
+        <field name="paperformat_id" ref="product.paperformat_label_sheet_dymo"/>
+        <field name="print_report_name">'Product Labels - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="product.model_product_template"/>
+    </record>
+</odoo>

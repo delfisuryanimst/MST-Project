@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Inventory > Reporting > Stock. On live these columns are typed into the standard view and an upgrade removes them. -->
+    <record id="view_stock_report_tree_subcon" model="ir.ui.view">
+        <field name="name">x_product_stock_tree_subcon</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="stock.product_product_stock_tree"/>
+        <field name="arch" type="xml">
+            <field name="free_qty" position="after">
+                <field name="x_total_subcon_remaining" optional="show"/>
+            </field>
+            <field name="virtual_available" position="attributes">
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="virtual_available" position="after">
+                <field name="x_virtual_available_2" string="Forecasted-2 Qty" optional="show" sum="Total Forecasted-2 Qty"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="x_booking_forecast_ready_to_sell_qc" model="ir.ui.view">
+        <field name="name">x_booking_forecast_ready_to_sell_qc</field>
+        <field name="model">product.product</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="display_name" string="Display Name"/>
+                <field name="uom_id"/>
+                <field name="qty_available" string="On Hand Qty" sum="Total On Hand"/>
+                <field name="incoming_qty" string="Incoming Qty" sum="Total Incoming"/>
+                <field name="x_total_subcon_remaining" string="Incoming-2 Qty" optional="show"/>
+                <field name="outgoing_qty" string="Outgoing Qty" sum="Total Outgoing"/>
+                <field name="x_ready_to_sell" string="Ready to Sell" sum="Total Ready to Sell"/>
+                <field name="x_qty_on_qc" string="Stock on QC" sum="Total Stock on QC" optional="show"/>
+                <field name="x_qty_sample" string="Stock SAM0500" sum="Total Stock SAM0500" optional="hide"/>
+                <field name="virtual_available" string="Forecasted Qty" sum="Total Forecasted" optional="hide"/>
+                <field name="x_virtual_available_2" string="Forecasted-2 Qty" sum="Total Forecasted-2 Qty" optional="show"/>
+                <field name="reservation_count" string="Booked" sum="Total Booked"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_booking_forecast" model="ir.actions.act_window">
+        <field name="name">Booking Forecast</field>
+        <field name="res_model">product.product</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="x_booking_forecast_ready_to_sell_qc"/>
+        <field name="search_view_id" ref="product.product_search_form_view"/>
+        <field name="domain">[('detailed_type', '=', 'product')]</field>
+    </record>
+
+    <!-- Live has it in Sales > Reporting; standard Odoo shows that menu to managers only. -->
+    <menuitem id="menu_booking_forecast_sales" name="Booking Forecast" parent="sale.sale_order_menu"
+              action="action_booking_forecast" groups="sales_team.group_sale_salesman" sequence="46"/>
+    <menuitem id="menu_booking_forecast_purchase" name="Booking Forecast" parent="purchase.purchase_report_main"
+              action="action_booking_forecast" sequence="100"/>
+</odoo>
