@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="x_customer_payments_sales_team" model="ir.ui.view">
+        <field name="name">x_customer_payments_sales_team</field>
+        <field name="model">account.payment</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <tree string="Customer Payments" create="0" edit="0" delete="0">
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="date"/>
+                <field name="name" string="Number"/>
+                <field name="journal_id"/>
+                <field name="payment_method_line_id" string="Payment Method"/>
+                <field name="partner_id" string="Customer"/>
+                <field name="x_sales_contact" optional="show"/>
+                <field name="x_team_contact" optional="show"/>
+                <field name="amount_company_currency_signed" string="Amount in Currency" optional="hide"/>
+                <field name="amount" string="Amount" sum="Total"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-success="state == 'posted'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_customer_payments_sales_team" model="ir.actions.act_window">
+        <field name="name">Customer Payments (by Sales Team)</field>
+        <field name="res_model">account.payment</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="x_customer_payments_sales_team"/>
+        <field name="context">{'default_payment_type': 'inbound', 'default_partner_type': 'customer',
+            'search_default_inbound_filter': 1, 'default_move_journal_types': ('bank', 'cash'), 'display_account_trust': True}</field>
+    </record>
+
+    <menuitem id="menu_customer_payments_sales_team" name="Customer Payments (by Sales Team)"
+              parent="account.menu_finance_receivables" action="action_customer_payments_sales_team" sequence="10"/>
+
+    <record id="x_partner_ledger_sales_team" model="ir.ui.view">
+        <field name="name">x_partner_ledger_sales_team</field>
+        <field name="model">account.move.line</field>
+        <field name="inherit_id" ref="account.view_move_line_tree_grouped_partner"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="x_contact_ref" optional="show" readonly="1"/>
+                <field name="x_sales_team_id" optional="show" readonly="1"/>
+            </field>
+        </field>
+    </record>
+</odoo>
