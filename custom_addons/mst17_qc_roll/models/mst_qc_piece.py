@@ -15,7 +15,7 @@ class MstQcPiece(models.Model):
     keeps_id = fields.Boolean(
         string="Keeps Roll ID", compute="_compute_keeps_id",
         help="The longest piece keeps the roll ID and its tag; the other pieces get a new ID Roll.")
-    new_lot_id = fields.Many2one("stock.lot", string="New ID Roll", readonly=True)
+    new_lot_id = fields.Many2one("stock.lot", string="New Lot", readonly=True)
 
     @api.depends("inspection_id.piece_ids.qty", "inspection_id.piece_ids.sequence")
     def _compute_keeps_id(self):

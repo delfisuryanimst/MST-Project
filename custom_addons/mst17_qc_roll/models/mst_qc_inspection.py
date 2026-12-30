@@ -1,3 +1,5 @@
+import re
+
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import float_compare, float_is_zero
@@ -110,6 +112,12 @@ class MstQcInspection(models.Model):
                                   ("id", "!=", ins.id)]):
                 raise UserError(_("%s already has an inspection to validate.", ins.lot_id.name))
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        inspections = super().create(vals_list)
+        inspections.lot_id._mst_fill_old_data()
+        return inspections
+
     # ------------------------------------------------------------------ compute
 
     def _get_quants(self):
@@ -198,9 +206,41 @@ class MstQcInspection(models.Model):
             "view_mode": "form",
         }
 
+    def _clean_lot_warna(self, value):
+        """In an old lot name the Lot Warna has at least 2 characters: 4 -> 04."""
+        value = (value or "").strip()
+        return value.zfill(2) if value and self.lot_id._mst_old_name() else value
+
     def _lot_warna_changed(self):
         self.ensure_one()
-        return bool(self.lot_warna_result) and self.lot_warna_result != (self.lot_id.mst_lot_warna or "")
+        return bool(self.lot_warna_result) and (
+            self._clean_lot_warna(self.lot_warna_result) != self._clean_lot_warna(self.lot_id.mst_lot_warna))
+
+    def _old_name(self, qty, lot_warna=False, product=None, downgrade=False):
+        """New name for an old roll, None for an ID Roll or a nonstandard name (those keep their name)."""
+        self.ensure_one()
+        lot_warna = lot_warna or (self._lot_warna_changed() and self.lot_warna_result)
+        return self.lot_id._mst_new_name(qty, self._clean_lot_warna(lot_warna), product, downgrade)
+
+    def _is_renamed(self, qty_before):
+        """An old roll gets a new lot when its Lot Warna or qty changes."""
+        self.ensure_one()
+        return self.qty_result > 0 and bool(self.lot_id._mst_old_name()) and (
+            self._lot_warna_changed()
+            or bool(float_compare(self.qty_result, qty_before, precision_rounding=self._rounding())))
+
+    def _old_names(self):
+        """Every new lot name this result makes for an old roll."""
+        self.ensure_one()
+        if self.piece_ids:
+            names = [self._old_name(piece.qty, piece.lot_warna) for piece in self.piece_ids]
+        elif self._is_product_change():
+            names = [self._old_name(self.qty_result, product=self.product_result_id)]
+        else:
+            names = [self._old_name(self.qty_result)] if self._is_renamed(self.qty_roll) else []
+            if self.qty_down > 0 and self.product_result_id:
+                names.append(self._old_name(self.qty_down, product=self.product_result_id, downgrade=True))
+        return [name for name in names if name]
 
     def _kept_qty(self):
         """Qty that stays in the roll(s): the pieces when split, else Qty Result."""
@@ -222,27 +262,31 @@ class MstQcInspection(models.Model):
                 continue
             ins.qty_diff = ins.qty_roll - ins._kept_qty() - ins.qty_down - ins.qty_scrap
             kinds, makes = [], []
+            old = bool(ins.lot_id._mst_old_name())
             if ins._lot_warna_changed():
                 kinds.append("data")
                 makes.append(_("Lot Warna"))
             if ins.piece_ids:
                 kinds = ["split"]  # a split stays "split" (Inspect Pieces needs it), whatever else changes
-                makes.append(_("Split MO: %s new ID Roll", max(len(ins.piece_ids) - 1, 0)))
+                makes.append(_("Split MO") if old else _("Split MO: %s new ID Roll", max(len(ins.piece_ids) - 1, 0)))
             elif ins._is_product_change():
                 kinds.append("product_change")
-                makes.append(_("Product Change MO, same lot"))
+                makes.append(_("Product Change MO") if old else _("Product Change MO, same lot"))
             else:
                 if ins.qty_down > 0:
                     kinds.append("downgrade")
-                    makes.append(_("Downgrade MO, same lot"))
+                    makes.append(_("Downgrade MO") if old else _("Downgrade MO, same lot"))
                 if not float_is_zero(ins.qty_diff, precision_rounding=ins._rounding()):
                     kinds.append("qty")
-                    makes.append(_("Qty Correction MO, same lot"))
+                    makes.append(_("Qty Correction MO") if old else _("Qty Correction MO, same lot"))
             if ins.qty_scrap > 0:
                 makes.append(_("Scrap"))
                 if not ins.piece_ids:
                     kinds.append("scrap")
             ins.result_type = "pass" if not kinds else kinds[0] if len(kinds) == 1 else "mixed"
+            names = ins._old_names()
+            if names:
+                makes.append(_("New lot: %s", ", ".join(names)))
             ins.result_preview = " + ".join(makes) or _("Nothing")
 
     def _diff_above_tolerance(self):
@@ -273,6 +317,10 @@ class MstQcInspection(models.Model):
                               roll=label, location=self.location_id.display_name))
         if float_compare(self.qty_down + self.qty_scrap, self.qty_roll, precision_rounding=rounding) > 0:
             raise UserError(_("%s: Qty Down + Qty Scrap is more than the qty of the roll.", label))
+        if self.lot_id._mst_old_name() and any(
+                value and not re.fullmatch(r"\w+", value.strip())
+                for value in [self.lot_warna_result, *self.piece_ids.mapped("lot_warna")]):
+            raise UserError(_("%s: the Lot Warna goes into the lot name, so use only letters and numbers.", label))
         if self.piece_ids:
             self._check_split(label)
             return
@@ -309,6 +357,10 @@ class MstQcInspection(models.Model):
             raise UserError(_(
                 "%(roll)s: the pieces (%(pieces)s) + Qty Scrap (%(scrap)s) must equal the roll qty (%(qty)s).",
                 roll=label, pieces=sum(self.piece_ids.mapped("qty")), scrap=self.qty_scrap, qty=self.qty_roll))
+        names = self._old_names()
+        if len(names) != len(set(names)):
+            raise UserError(_("%s: two pieces have the same qty and Lot Warna, so they would get the same lot name.",
+                              label))
 
     def action_validate_result(self):
         """Validate the selected rolls. All or nothing: any error stops every roll (TSD)."""
@@ -338,7 +390,7 @@ class MstQcInspection(models.Model):
         result_type = self.result_type
         lot_warna_before = lot.mst_lot_warna
         above_tolerance = self._diff_above_tolerance()
-        if self._lot_warna_changed():
+        if self._lot_warna_changed() and not lot._mst_old_name():  # an old roll gets it on its new lot
             lot._roll_event("lot_warna", lot.mst_lot_warna, self.lot_warna_result, self.picking_id)
             lot.sudo().mst_lot_warna = self.lot_warna_result
         if self.qty_scrap > 0:
@@ -350,8 +402,10 @@ class MstQcInspection(models.Model):
             self.conversion_ids |= self._make_product_change(left, self.qty_result)
         else:
             downgrade = self.qty_down > 0 and self._make_downgrade(self.qty_down)
-            if not float_is_zero(left - self.qty_result, precision_rounding=self._rounding()):
-                self.conversion_ids |= self._make_qty_adjust(left, self.qty_result, above_tolerance)
+            renamed = self._is_renamed(qty_before)
+            if renamed or not float_is_zero(left - self.qty_result, precision_rounding=self._rounding()):
+                new_lot = self._get_old_lot(self._old_name(self.qty_result)) if renamed else lot
+                self.conversion_ids |= self._make_qty_adjust(left, self.qty_result, above_tolerance, new_lot)
             if downgrade:
                 self.conversion_ids |= downgrade
                 self.lot_id._mst_move_epc(downgrade.produce_line_ids.lot_id, downgrade)
@@ -395,10 +449,39 @@ class MstQcInspection(models.Model):
             ("name", "=", name), ("product_id", "=", product.id), ("company_id", "=", company.id),
         ], limit=1) or Lot.create(dict(create_vals, name=name, product_id=product.id, company_id=company.id))
 
-    def _get_roll_lot(self, product):
-        """Lot with the roll's name in another product; it takes over the empty roll data (PO, K3L...).
+    def _get_old_lot(self, name, product=None, lot_warna=False):
+        """Lot for an old roll under its new name, with the roll data. A name that is in use by another
+        roll with stock is refused: two rolls would become one lot."""
+        roll = self.lot_id
+        lot = self._get_lot(product or self.product_id, name)
+        if lot == roll:
+            return lot
+        if self._current_location(lot):
+            raise UserError(_("%(roll)s: the new lot name %(name)s is already used by a roll in stock.",
+                              roll=roll.name, name=name))
+        lot_warna = lot_warna or (self._lot_warna_changed() and self.lot_warna_result) or roll.mst_lot_warna
+        lot.sudo().write(dict(roll._mst_roll_data(), mst_lot_warna=self._clean_lot_warna(lot_warna),
+                              mst_origin_lot_id=roll.id, mst_item_a_id=roll.mst_item_a_id.id))
+        return lot
+
+    def _log_new_lot(self, new_lot, document):
+        """History of an old roll that continues under a new lot name; its tag follows."""
+        lot = self.lot_id
+        (lot | new_lot)._roll_event("nama_lot", lot.name, new_lot.name, document)
+        if (lot.mst_lot_warna or "") != (new_lot.mst_lot_warna or ""):
+            new_lot._roll_event("lot_warna", lot.mst_lot_warna, new_lot.mst_lot_warna, document)
+        lot._mst_move_epc(new_lot, document)
+
+    def _get_roll_lot(self, product, qty, downgrade=False):
+        """Lot of the roll in another product. An old roll gets its new old-format name, else: lot with the roll's name in another product; it takes over the empty roll data (PO, K3L...).
         It gets no EPC of its own: the roll's tag moves to it once the roll is empty."""
         roll = self.lot_id
+        name = self._old_name(qty, product=product, downgrade=downgrade)
+        if name:
+            lot = self._get_old_lot(name, product)
+            if lot.mst_item_a_id == product:  # B Grade back to its A item
+                lot.sudo().mst_item_a_id = False
+            return lot
         lot = self._get_lot(product, roll.name, **({"x_epc": False} if "x_epc" in roll._fields else {}))
         data = {key: value for key, value in roll._mst_roll_data().items() if value and not lot[key]}
         if roll.mst_is_roll_id and not lot.mst_is_roll_id:
@@ -449,7 +532,7 @@ class MstQcInspection(models.Model):
     def _make_downgrade(self, qty):
         self.ensure_one()
         product_b = self.product_result_id
-        lot_b = self._get_roll_lot(product_b)
+        lot_b = self._get_roll_lot(product_b, qty, downgrade=True)
         if not lot_b.mst_item_a_id:
             lot_b.sudo().mst_item_a_id = self.product_id
         conversion = self._make_conversion(
@@ -462,7 +545,7 @@ class MstQcInspection(models.Model):
         """A to A: the whole roll goes to the Result Product with the same lot name; the tag follows."""
         self.ensure_one()
         product = self.product_result_id
-        lot = self._get_roll_lot(product)
+        lot = self._get_roll_lot(product, new_qty)
         # The roll keeps its whole value in the other product (TSD appendix B).
         conversion = self._make_conversion(_("Product Change"), "product_change", [(self.product_id, old_qty, self.lot_id)],
                                            [(product, new_qty, lot)], carry="value")
@@ -472,41 +555,53 @@ class MstQcInspection(models.Model):
         self.lot_id._mst_move_epc(lot, conversion)
         return conversion
 
-    def _make_qty_adjust(self, old_qty, new_qty, above_tolerance=False):
-        """R-07: Carry keeps the roll value; Tolerance carries only within the tolerance, above it the
+    def _make_qty_adjust(self, old_qty, new_qty, above_tolerance=False, new_lot=None):
+        """new_lot: an old roll continues under its new lot name.
+        R-07: Carry keeps the roll value; Tolerance carries only within the tolerance, above it the
         difference goes to Inventory Loss at the old price per unit (the standard Odoo valuation)."""
         self.ensure_one()
         rule = (self.company_id or self.env.company).mst_qty_adjust_valuation
         carry = "value" if rule == "carry" or not above_tolerance else "unit"
+        lot = self.lot_id
+        new_lot = new_lot or lot
+        changed = bool(float_compare(old_qty, new_qty, precision_rounding=self._rounding()))
         # x_skip_lot_guard: mst17_lot_reserve_guard lets the correction through on a reserved roll
         conversion = self.with_context(x_skip_lot_guard=True)._make_conversion(
-            _("Qty Correction"), "qty_adjust", [(self.product_id, old_qty, self.lot_id)],
-            [(self.product_id, new_qty, self.lot_id)], carry=carry)
-        self.lot_id._roll_event("qty", old_qty, new_qty, conversion, self.reason)
+            _("Qty Correction") if changed else _("New Lot Name"), "qty_adjust", [(self.product_id, old_qty, lot)],
+            [(self.product_id, new_qty, new_lot)], carry=carry)
+        if changed:
+            (lot | new_lot)._roll_event("qty", old_qty, new_qty, conversion, self.reason)
+        if new_lot != lot:
+            self._log_new_lot(new_lot, conversion)
         return conversion
 
     def _make_split(self):
         """Cut the roll: the longest piece keeps the roll ID, every other piece gets a new ID Roll
-        with the roll as its Lot Asal. Stock value is shared by qty (same price per unit)."""
+        with the roll as its Lot Asal. Every piece of an old roll gets an old-format name. Stock value is shared by qty (same price per unit)."""
         self.ensure_one()
         lot = self.lot_id
         keeper = self.piece_ids._get_keeper()
         Lot = self.env["stock.lot"].with_context(clean_context(self.env.context))
         company = self.company_id or self.env.company
-        if keeper.lot_warna and keeper.lot_warna != (lot.mst_lot_warna or ""):
+        old = bool(lot._mst_old_name())
+        if old:
+            for piece in self.piece_ids:
+                piece.new_lot_id = self._get_old_lot(self._old_name(piece.qty, piece.lot_warna), lot_warna=piece.lot_warna)
+        elif keeper.lot_warna and keeper.lot_warna != (lot.mst_lot_warna or ""):
             lot._roll_event("lot_warna", lot.mst_lot_warna, keeper.lot_warna, self.picking_id)
             lot.sudo().mst_lot_warna = keeper.lot_warna
-        items = [(self.product_id, keeper.qty, lot)]
+        items = [(self.product_id, keeper.qty, keeper.new_lot_id or lot)]
         for piece in self.piece_ids - keeper:
-            piece.new_lot_id = Lot.create(dict(
-                lot._mst_roll_data(),
-                name=self.env["ir.sequence"].next_by_code("mst.roll.id"),
-                product_id=self.product_id.id,
-                company_id=company.id,
-                mst_origin_lot_id=lot.id,
-                mst_lot_warna=piece.lot_warna or lot.mst_lot_warna,
-                mst_item_a_id=lot.mst_item_a_id.id,
-            ))
+            if not old:
+                piece.new_lot_id = Lot.create(dict(
+                    lot._mst_roll_data(),
+                    name=self.env["ir.sequence"].next_by_code("mst.roll.id"),
+                    product_id=self.product_id.id,
+                    company_id=company.id,
+                    mst_origin_lot_id=lot.id,
+                    mst_lot_warna=piece.lot_warna or lot.mst_lot_warna,
+                    mst_item_a_id=lot.mst_item_a_id.id,
+                ))
             items.append((self.product_id, piece.qty, piece.new_lot_id))
         total = sum(self.piece_ids.mapped("qty"))
         conversion = self._make_conversion(_("Split"), "split", [(self.product_id, total, lot)], items, carry="value")
@@ -514,6 +609,8 @@ class MstQcInspection(models.Model):
         lot._roll_event("pecah", total, keeper.qty, conversion, _("New rolls: %s", new_ids))
         for piece in self.piece_ids - keeper:
             piece.new_lot_id._roll_event("pecah", False, piece.qty, conversion, _("Cut from %s", lot.name))
+        if keeper.new_lot_id and keeper.new_lot_id != lot:
+            self._log_new_lot(keeper.new_lot_id, conversion)
         return conversion
 
     def action_inspect_pieces(self):

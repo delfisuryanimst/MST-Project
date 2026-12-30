@@ -5,6 +5,7 @@ ROLL_EVENTS = [
     ("kirim_qc", "Sent to QC"),
     ("pindah", "Moved"),
     ("lot_warna", "Lot Warna"),
+    ("nama_lot", "New Lot Name"),
     ("qty", "Qty Correction"),
     ("pecah", "Split"),
     ("ganti_produk", "Product Change"),

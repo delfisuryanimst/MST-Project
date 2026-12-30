@@ -2,7 +2,7 @@ import re
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
-from odoo.tools import float_compare
+from odoo.tools import float_compare, float_round
 
 ROLL_ID = re.compile(r"^R(\d{2})-(\d{6})$")
 INSPECTOR_GROUP = "mst17_qc_roll.group_qc_inspector"
@@ -94,6 +94,10 @@ class StockLot(models.Model):
         lots = self._mst_find_rolls(names)
         drafts = self.env["mst.qc.inspection"].search([("lot_id", "in", lots.ids), ("result_state", "=", "draft")])
         drafts.write({"lot_warna_result": lot_warna})
+        old = (lots - drafts.lot_id).filtered(lambda lot: lot._mst_old_name())
+        if old:
+            raise UserError(_("The Lot Warna is part of the lot name of an old roll, so it needs a Roll Inspection: %s",
+                              ", ".join(old.mapped("name"))))
         for lot in lots - drafts.lot_id:
             if (lot.mst_lot_warna or "") != lot_warna:
                 lot._roll_event("lot_warna", lot.mst_lot_warna, lot_warna)
@@ -109,6 +113,59 @@ class StockLot(models.Model):
                 if has_epc:
                     vals.setdefault("x_epc", epc_v4(vals["name"]))
         return super().create(vals_list)
+
+    # ------------------------------------------------------------------ old lot names (before ID Roll)
+
+    def _mst_old_name(self):
+        """Parts of a standard old name, PO.item.lotwarna.pcs.qty or PO.Bitem.Aitem.lotwarna.pcs.qty.
+        None for an ID Roll and for a name that does not fit: that one is never guessed (FDD appendix C)."""
+        self.ensure_one()
+        parts = (self.name or "").split(".")
+        if (self.mst_is_roll_id or len(parts) not in (5, 6) or not re.fullmatch(r"P\d+", parts[0])
+                or not all(re.fullmatch(r"\w+", part) for part in parts) or not parts[-1].isdigit()
+                or parts[1] != self.product_id.default_code):
+            return None
+        items = parts[1:-3]
+        if len(items) == 2 and not self.env["product.product"].sudo().search_count(
+                [("default_code", "=", items[1])], limit=1):
+            return None
+        return {"po": parts[0], "items": items, "lot_warna": parts[-3], "pcs": parts[-2]}
+
+    def _mst_new_name(self, qty, lot_warna=None, product=None, downgrade=False):
+        """Old-format name of this roll after QC; None when its own name is not standard.
+        Rule measured on the live Stock Conversions: qty x 100 in 5 digits, the B Grade item before the A item."""
+        old = self._mst_old_name()
+        if not old or (product and not product.default_code):
+            return None
+        items = old["items"]
+        if product and product != self.product_id:
+            code = product.default_code
+            if downgrade and len(items) == 1:
+                items = [code] + items
+            elif code == items[-1]:  # B Grade back to its A item
+                items = [code]
+            else:
+                items = [code] + items[1:]
+        return ".".join([old["po"], *items, lot_warna or old["lot_warna"], old["pcs"],
+                         "%05d" % float_round(qty * 100, precision_digits=0)])
+
+    def _mst_fill_old_data(self):
+        """Fill the empty roll fields of old rolls from their name (FDD appendix C)."""
+        for lot in self.sudo():
+            old = lot._mst_old_name()
+            if not old:
+                continue
+            values = {"mst_lot_warna": old["lot_warna"], "mst_pcs_vendor": old["pcs"]}
+            if not lot.mst_po_id:
+                orders = self.env["purchase.order"].sudo().search(
+                    ["|", ("name", "=", old["po"]), ("name", "=like", old["po"] + " %")], limit=2)
+                values["mst_po_id"] = orders.id if len(orders) == 1 else False
+            if len(old["items"]) == 2 and not lot.mst_item_a_id:
+                values["mst_item_a_id"] = self.env["product.product"].sudo().search(
+                    [("default_code", "=", old["items"][1])], limit=1).id
+            values = {key: value for key, value in values.items() if value and not lot[key]}
+            if values:
+                lot.write(values)
 
     def _mst_roll_data(self):
         self.ensure_one()

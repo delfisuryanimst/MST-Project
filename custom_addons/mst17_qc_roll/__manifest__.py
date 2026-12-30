@@ -1,6 +1,6 @@
 {
     "name": "QC Roll",
-    "version": "17.0.1.5.0",
+    "version": "17.0.1.6.0",
     "summary": "QC per roll: one Validate creates the Scrap / Simplified MO, the lot name never changes",
     "description": """
 QC - ID Roll
@@ -21,8 +21,8 @@ The old Quality Control flow (Quality Alert > Execute) is not changed: both menu
 * Qty correction value rule decided by Finance (company): Carry (value stays) or Tolerance.
 * Cancel QC Result while the roll is still in the QC location (reverses the Simplified MO and Scrap).
 * QC Qty Difference report per vendor / product / month (Finance can read it).
-
-Not built yet: new names for old-format lots.
+* Old rolls (P02470.03043003.01.0001.08093): when the Lot Warna, qty or product changes, Odoo makes the
+  new lot with the same name format. A nonstandard name is not guessed, that roll keeps its lot name.
 """,
     "category": "Inventory/Quality",
     "author": "Delf",

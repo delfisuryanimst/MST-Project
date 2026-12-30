@@ -149,7 +149,7 @@
                     <separator string="Split Roll"/>
                     <div class="text-muted mb-2" invisible="result_state != 'draft'">
                         To cut the roll, add at least 2 pieces. Pieces + Qty Scrap must equal the roll qty.
-                        The longest piece keeps the roll ID; the others get a new ID Roll. A split cannot be
+                        The longest piece keeps the roll ID; the others get a new ID Roll (an old roll: old-format names). A split cannot be
                         combined with a downgrade: split first, then use Inspect Pieces.
                     </div>
                     <field name="piece_ids" readonly="result_state != 'draft'">

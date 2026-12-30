@@ -19,9 +19,9 @@ class TestQcRoll(TransactionCase):
         cls.l0500 = Location.create({"name": "L0500", "location_id": cls.wh.lot_stock_id.id})
         env.company.write({"mst_qc_location_id": cls.qc.id, "mst_qc_qty_tolerance": 5})
         Product = env["product.product"]
-        cls.product = Product.create({"name": "83013022", "type": "product", "tracking": "lot"})
-        cls.product_a2 = Product.create({"name": "83013025", "type": "product", "tracking": "lot"})
-        cls.product_b = Product.create({"name": "99999002", "type": "product", "tracking": "lot"})
+        cls.product = Product.create({"name": "83013022", "default_code": "83013022", "type": "product", "tracking": "lot"})
+        cls.product_a2 = Product.create({"name": "83013025", "default_code": "83013025", "type": "product", "tracking": "lot"})
+        cls.product_b = Product.create({"name": "99999002", "default_code": "99999002", "type": "product", "tracking": "lot"})
         cls.qcp = env["stock.picking"].create({
             "picking_type_id": cls.wh.int_type_id.id, "location_id": cls.l0500.id, "location_dest_id": cls.qc.id})
         cls.has_epc = "x_epc" in env["stock.lot"]._fields
@@ -379,3 +379,114 @@ class TestQcRoll(TransactionCase):
         ins.action_validate_result()
         self.assertTrue(ins.alert_id)
         self.assertEqual(ins.alert_id.defect_points, ins.akumulasi_poin)
+
+    # ------------------------------------------------------------------ old lot names (before ID Roll)
+
+    def _old_roll(self, qty, name="P02470.83013022.01.0001.08093", product=None):
+        product = product or self.product
+        lot = self.env["stock.lot"].create({"name": name, "product_id": product.id})
+        self.env["stock.quant"]._update_available_quantity(product, self.qc, qty, lot_id=lot)
+        return lot
+
+    def _lot(self, name, product=None):
+        return self.env["stock.lot"].search([("name", "=", name), ("product_id", "=", (product or self.product).id)])
+
+    def test_old_name_rule(self):
+        """Names as made by hand in the live Stock Conversions (SMO61207, SMO61212, SMO61045)."""
+        lot = self._old_roll(80.93)
+        self.assertEqual(lot._mst_new_name(56), "P02470.83013022.01.0001.05600")
+        self.assertEqual(lot._mst_new_name(108.005, "19"), "P02470.83013022.19.0001.10801")
+        self.assertEqual(lot._mst_new_name(40, product=self.product_b, downgrade=True),
+                         "P02470.99999002.83013022.01.0001.04000")
+        self.assertEqual(lot._mst_new_name(56, product=self.product_a2), "P02470.83013025.01.0001.05600")
+        grade_b = self._old_roll(85, "P04464.99999002.83013022.01.0401.08500", self.product_b)
+        self.assertEqual(grade_b._mst_new_name(85, product=self.product), "P04464.83013022.01.0401.08500")
+        self.assertEqual(grade_b._mst_new_name(60, "02"), "P04464.99999002.83013022.02.0401.06000")
+        for name in ("83013022.All", "P02470.083013022.01.0001.08093", "P02470.83013022.01.0001.80.93",
+                     "P02470.83013022.01.588-B.03062"):
+            self.assertIsNone(self.env["stock.lot"].new({"name": name, "product_id": self.product.id})._mst_new_name(10), name)
+        self.assertIsNone(self._roll(10)._mst_new_name(5))
+
+    def test_old_roll_data_from_name(self):
+        lot = self._old_roll(80.93)
+        order = self.env["purchase.order"].create({"partner_id": self.env.user.partner_id.id, "name": "P02470 (60.661)"})
+        self._inspection(lot, 80.93)
+        self.assertEqual((lot.mst_lot_warna, lot.mst_pcs_vendor, lot.mst_po_id), ("01", "0001", order))
+
+    def test_old_roll_pass_keeps_lot(self):
+        """Nothing changed: no new lot, also when the name shows another qty or the Lot Warna is typed as 1."""
+        lot = self._old_roll(56)
+        ins = self._inspection(lot, 56, lot_warna_result="1")
+        self.assertEqual((ins.result_type, ins.result_preview), ("pass", "Nothing"))
+        ins.action_validate_result()
+        self.assertFalse(ins.conversion_ids)
+
+    def test_old_roll_qty_and_lot_warna(self):
+        lot = self._old_roll(80.93)
+        if self.has_epc:
+            lot.x_epc = "E" * 24
+        ins = self._inspection(lot, 80.0, lot_warna_result="4")
+        self.assertIn("P02470.83013022.04.0001.08000", ins.result_preview)
+        ins.action_validate_result()
+        new = self._lot("P02470.83013022.04.0001.08000")
+        self.assertEqual((self._qty(lot), self._qty(new), new.mst_lot_warna, new.mst_origin_lot_id), (0, 80, "04", lot))
+        self.assertEqual(lot.mst_lot_warna, "01")
+        self.assertTrue({"nama_lot", "qty", "lot_warna"} <= set(self._events(new)))
+        if self.has_epc:
+            self.assertEqual((lot.x_epc, new.x_epc), (False, "E" * 24))
+        ins.action_cancel_result()
+        self.assertEqual((self._qty(lot), self._qty(new), ins.result_state), (80.93, 0, "draft"))
+        ins.action_validate_result()  # the empty lot of the cancelled result is used again
+        self.assertEqual(self._qty(new), 80)
+
+    def test_old_roll_downgrade_and_scrap(self):
+        lot = self._old_roll(100, "P02470.83013022.01.0001.10000")
+        ins = self._inspection(lot, 60, qty_down=30, qty_scrap=10, product_result_id=self.product_b.id)
+        ins.action_validate_result()
+        lot_b = self._lot("P02470.99999002.83013022.01.0001.03000", self.product_b)
+        self.assertEqual((self._qty(lot), self._qty(self._lot("P02470.83013022.01.0001.06000")), self._qty(lot_b)), (0, 60, 30))
+        self.assertEqual(lot_b.mst_item_a_id, self.product)
+
+    def test_old_roll_product_change(self):
+        lot = self._old_roll(88, "P02470.83013022.01.0001.08800")
+        self._inspection(lot, 88, product_result_id=self.product_a2.id, reason="Colour").action_validate_result()
+        self.assertEqual(self._qty(self._lot("P02470.83013025.01.0001.08800", self.product_a2)), 88)
+
+    def test_old_roll_split(self):
+        lot = self._old_roll(152, "P03083.83013022.01.0015.15200")
+        ins = self._inspection(lot, 0, piece_ids=[(0, 0, {"qty": 76}), (0, 0, {"qty": 76})])
+        with self.assertRaises(UserError):  # both pieces would be .07600
+            ins.action_validate_result()
+        ins.piece_ids[0].qty = 50
+        ins.piece_ids[1].write({"qty": 102, "lot_warna": "02"})
+        ins.action_validate_result()
+        self.assertEqual(set(ins.piece_ids.new_lot_id.mapped("name")),
+                         {"P03083.83013022.01.0015.05000", "P03083.83013022.02.0015.10200"})
+        self.assertEqual([self._qty(l) for l in (lot, *ins.piece_ids.new_lot_id)], [0, 50, 102])
+        ins.action_cancel_result()
+        self.assertEqual(self._qty(lot), 152)
+
+    def test_old_roll_name_in_use(self):
+        lot = self._old_roll(80.93)
+        other = self._old_roll(56, "P02470.83013022.01.0001.05600")
+        ins = self._inspection(lot, 56, reason="Short")
+        with self.assertRaises(UserError):
+            ins.action_validate_result()
+        self.assertEqual(self._qty(other), 56)
+        ins.lot_warna_result = "1.2"
+        with self.assertRaises(UserError):
+            ins.action_validate_result()
+
+    def test_nonstandard_roll_keeps_name(self):
+        lot = self._old_roll(170, "83013022.All")
+        self._inspection(lot, 168, lot_warna_result="02").action_validate_result()
+        self.assertEqual((self._qty(lot), lot.mst_lot_warna), (168, "02"))
+
+    def test_mass_lot_warna_old_roll(self):
+        """The Lot Warna is in the old name: only through a Roll Inspection."""
+        lot = self._old_roll(80.93)
+        with self.assertRaises(UserError):
+            self.env["stock.lot"].mst_set_lot_warna([lot.name], "19")
+        ins = self._inspection(lot, 80.93)
+        self.env["stock.lot"].mst_set_lot_warna([lot.name], "19")
+        self.assertEqual(ins.lot_warna_result, "19")
