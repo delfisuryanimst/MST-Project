@@ -249,6 +249,7 @@ class TestQcKpiExport(HttpCase):
         if 'purchase_ids_char' not in lot._fields:  # field of the Impact module
             expected.remove('lot_id/purchase_ids_char')
         self.assertEqual(names, expected)
+        self.assertFalse({'description', 'detail_ids/remarks'} & set(names), 'QC notes stay out of the customer file')
 
         response = self.url_open('/web/export/xlsx', data={'csrf_token': http.Request.csrf_token(self), 'data': json.dumps({
             'model': line._name, 'ids': line.ids, 'domain': [], 'fields': columns, 'import_compat': False, 'groupby': []})})

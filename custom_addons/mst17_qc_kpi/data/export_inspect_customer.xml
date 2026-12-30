@@ -6,7 +6,7 @@
             <field name="resource">sh.quality.check.line</field>
             <field name="export_fields" eval="[(5, 0, 0)] + [(0, 0, {'name': name}) for name in (
                 'check_date', 'partner_id', 'product_id/default_code', 'product_id/name', 'lot_id/purchase_ids_char',
-                'qc_users_id', 'description',
+                'qc_users_id',
                 'x_no_pcs', 'yard_counter_qty', 'pass_qty', 'x_lot_no', 'lebar_inch', 'detail_ids/yard_ke', 'detail_ids/no_cacat',
                 'detail_ids/nilai_poin', 'akumulasi_poin', 'nilai_grading')]"/>
         </record>
