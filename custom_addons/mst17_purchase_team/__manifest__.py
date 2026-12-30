@@ -1,6 +1,6 @@
 {
     "name": "MST Purchase Team",
-    "version": "17.0.1.0.0",
+    "version": "17.0.1.1.0",
     "summary": "Purchase teams: a vendor tagged with teams is visible only to the members of those teams",
     "category": "Inventory/Purchase",
     "author": "Delf",

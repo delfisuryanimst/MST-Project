@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Purchase User: vendors without team, vendors of own teams, and own partner. -->
+    <!-- Purchase User: vendors without team, vendors of own teams, and own partner; contacts follow their company.
+         Global on purpose: group rules are combined with OR, so a wider rule of another group would show every vendor. -->
     <record id="rule_partner_purchase_team" model="ir.rule">
         <field name="name">Vendor: own purchase teams</field>
         <field name="model_id" ref="base.model_res_partner"/>
-        <field name="domain_force">['|', '|', ('purchase_team_ids', '=', False), ('purchase_team_ids.user_ids', 'in', [user.id]), ('id', '=', user.partner_id.id)]</field>
-        <field name="groups" eval="[(4, ref('purchase.group_purchase_user'))]"/>
-    </record>
-    <record id="rule_partner_purchase_team_all" model="ir.rule">
-        <field name="name">Vendor: all (Purchase Manager)</field>
-        <field name="model_id" ref="base.model_res_partner"/>
-        <field name="domain_force">[(1, '=', 1)]</field>
-        <field name="groups" eval="[(4, ref('purchase.group_purchase_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)] if (not user.has_group('purchase.group_purchase_user') or user.has_group('purchase.group_purchase_manager')) else ['|', '|', ('commercial_partner_id.purchase_team_ids', '=', False), ('commercial_partner_id.purchase_team_ids.user_ids', 'in', [user.id]), ('id', '=', user.partner_id.id)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
     </record>
 </odoo>
