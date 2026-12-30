@@ -34,7 +34,7 @@ class SampleRequestProcess(models.TransientModel):
                      partner=request.partner_id.display_name, name=request.name, user=self.env.user.name)
         else:
             head = _("Berbayar → dibuat <b>Quotation</b>")
-            columns = (_("Produk"), _("Harga/y"), _("Qty"))
+            columns = (_("Produk"), _("Harga/satuan"), _("Qty"))
             rows = [row % (line.product_id.display_name, line.price_unit, line.qty_cut) for line in request.line_ids]
             foot = _("Customer = %(partner)s · Salesperson = %(user)s · Referensi = %(name)s.",
                      partner=request.partner_id.display_name, user=request.user_id.name, name=request.name)

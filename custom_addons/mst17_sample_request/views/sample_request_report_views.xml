@@ -8,6 +8,7 @@
                 <field name="partner_id" type="row"/>
                 <field name="date_submit" interval="month" type="col"/>
                 <field name="qty_cut" type="measure"/>
+                <field name="qty_cut_kg" type="measure"/>
             </pivot>
         </field>
     </record>
@@ -37,6 +38,8 @@
                 <field name="sample_type"/>
                 <field name="qty" sum="Total"/>
                 <field name="qty_cut" sum="Total"/>
+                <field name="qty_kg" sum="Total" optional="hide"/>
+                <field name="qty_cut_kg" sum="Total" optional="show"/>
                 <field name="process_days" avg="Rata-rata"/>
                 <field name="converted"/>
                 <field name="state" optional="show"/>

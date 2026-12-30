@@ -12,6 +12,12 @@ class StockPicking(models.Model):
         self.sample_request_id.sudo()._check_done()
         return result
 
+    def action_cancel(self):
+        # The other transfers of the request may be done already: then it is finished.
+        result = super().action_cancel()
+        self.sample_request_id.sudo()._check_done()
+        return result
+
 
 class SaleOrder(models.Model):
     _inherit = "sale.order"

@@ -15,6 +15,7 @@
                 <field name="sample_type"/>
                 <field name="product_count" optional="hide"/>
                 <field name="qty_total" sum="Total"/>
+                <field name="qty_kg" sum="Total" optional="show"/>
                 <field name="location_dest_id" optional="hide"/>
                 <field name="document_names" optional="show"/>
                 <field name="entry_uid" optional="show"/>
@@ -33,6 +34,8 @@
             <kanban class="o_kanban_mobile" sample="1">
                 <field name="state"/>
                 <field name="reject_reason"/>
+                <field name="qty_total"/>
+                <field name="qty_kg"/>
                 <templates>
                     <t t-name="kanban-box">
                         <div class="oe_kanban_global_click">
@@ -43,7 +46,8 @@
                             </div>
                             <div>
                                 <field name="partner_id"/> · <field name="product_count"/> produk ·
-                                <field name="qty_total"/> y
+                                <t t-if="record.qty_total.raw_value or !record.qty_kg.raw_value"><field name="qty_total"/> y</t>
+                                <t t-if="record.qty_kg.raw_value"> <field name="qty_kg"/> kg</t>
                             </div>
                             <div class="d-flex justify-content-between text-muted">
                                 <span t-if="record.state.raw_value == 'rejected'"><t t-esc="record.reject_reason.value"/></span>
@@ -73,6 +77,9 @@
                             invisible="state != 'submitted'" groups="mst17_sample_request.group_sample_cutter"/>
                     <button name="action_open_reject" type="object" string="Tolak"
                             invisible="state != 'submitted'" groups="mst17_sample_request.group_sample_cutter"/>
+                    <button name="action_reopen" type="object" string="Buka lagi" class="btn-primary"
+                            invisible="not can_reopen" groups="mst17_sample_request.group_sample_cutter"/>
+                    <field name="can_reopen" invisible="1"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,processing,done"/>
                 </header>
                 <sheet>
@@ -94,6 +101,7 @@
                     <group>
                         <group>
                             <field name="is_admin_sales" invisible="1"/>
+                            <field name="is_cutter" invisible="1"/>
                             <field name="user_id" options="{'no_create': True}"
                                    readonly="not is_admin_sales or state != 'draft'"/>
                             <field name="team_id" readonly="1"/>
@@ -114,7 +122,9 @@
                             <field name="date_done" invisible="not date_done"/>
                         </group>
                     </group>
-                    <field name="line_ids" mode="list,kanban" readonly="state not in ('draft', 'submitted')">
+                    <field name="line_ids" mode="list,kanban"
+                           options="{'create': [('state', '=', 'draft')], 'delete': [('state', '=', 'draft')]}"
+                           readonly="state not in ('draft', 'submitted')">
                         <tree editable="bottom">
                             <field name="state" column_invisible="1"/>
                             <field name="product_id" options="{'can_scan_barcode': True, 'no_create': True}"
@@ -124,10 +134,12 @@
                             <field name="price_unit" column_invisible="parent.sample_type != 'paid'"
                                    required="parent.sample_type == 'paid'" readonly="state != 'draft'"/>
                             <field name="location_src_id" string="Lokasi asal" options="{'no_create': True}"
-                                   column_invisible="parent.state == 'draft'" readonly="state != 'submitted'"/>
+                                   column_invisible="parent.state == 'draft'"
+                                   readonly="state != 'submitted' or not parent.is_cutter"/>
                             <field name="qty_free" string="Stok lokasi" column_invisible="parent.state == 'draft'"/>
                             <field name="qty_cut" string="Qty potong" sum="Total"
-                                   column_invisible="parent.state == 'draft'" readonly="state != 'submitted'"/>
+                                   column_invisible="parent.state == 'draft'"
+                                   readonly="state != 'submitted' or not parent.is_cutter"/>
                         </tree>
                         <!-- Phones: cards instead of a wide table; a line is edited in a dialog. -->
                         <kanban class="o_kanban_mobile">
@@ -144,7 +156,7 @@
                                             </span>
                                         </div>
                                         <div class="text-muted" t-if="record.sample_type.raw_value == 'paid'">
-                                            Harga/y: <field name="price_unit"/>
+                                            Harga/satuan: <field name="price_unit"/>
                                         </div>
                                         <div class="text-muted" t-if="record.state.raw_value != 'draft'">
                                             <field name="location_src_id"/> · stok <field name="qty_free"/> ·
@@ -164,10 +176,11 @@
                                 <field name="price_unit" invisible="parent.sample_type != 'paid'"
                                        required="parent.sample_type == 'paid'" readonly="state != 'draft'"/>
                                 <field name="location_src_id" string="Lokasi asal" options="{'no_create': True}"
-                                       invisible="parent.state == 'draft'" readonly="state != 'submitted'"/>
+                                       invisible="parent.state == 'draft'"
+                                       readonly="state != 'submitted' or not parent.is_cutter"/>
                                 <field name="qty_free" string="Stok lokasi" invisible="parent.state == 'draft'"/>
                                 <field name="qty_cut" string="Qty potong" invisible="parent.state == 'draft'"
-                                       readonly="state != 'submitted'"/>
+                                       readonly="state != 'submitted' or not parent.is_cutter"/>
                             </group>
                         </form>
                     </field>
@@ -179,7 +192,7 @@
                         <field name="reject_reason"/>
                     </group>
                     <div class="text-muted small" invisible="state != 'draft'">
-                        Harga/y hanya wajib bila Berbayar. Lokasi tujuan otomatis dari Sales Team peminta.
+                        Harga/satuan hanya wajib bila Berbayar. Lokasi tujuan otomatis dari Sales Team peminta.
                     </div>
                 </sheet>
                 <div class="oe_chatter">

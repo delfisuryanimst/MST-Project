@@ -42,7 +42,9 @@ class TestSampleRequest(TransactionCase):
         cls.admin_sales = user("spl_admin_sales", ["mst17_sample_request.group_sample_admin_sales"])
         cls.cutter = user("spl_cutter", ["mst17_sample_request.group_sample_cutter", "stock.group_stock_user"])
         cls.customer = env["res.partner"].create({"name": "Customer 07"})
-        cls.product = env["product.product"].create({"name": "P/D Dastin; Dk. Grey", "type": "product"})
+        yard = env.ref("uom.product_uom_yard").id
+        cls.product = env["product.product"].create({
+            "name": "P/D Dastin; Dk. Grey", "type": "product", "uom_id": yard, "uom_po_id": yard})
         Quant = env["stock.quant"]
         Quant._update_available_quantity(cls.product, cls.l0500, 412.5)
         Quant._update_available_quantity(cls.product, cls.sam0500, 38.0)
@@ -164,4 +166,131 @@ class TestSampleRequest(TransactionCase):
         self.env.flush_all()
         row = self.env["mst.sample.request.report"].search([("request_id", "=", request.id)])
         self.assertTrue(row.converted)
-        self.assertEqual(row.qty_cut, 3.0)
+        self.assertEqual((row.qty_cut, row.qty_cut_kg), (3.0, 0.0))
+
+    def test_locked_after_submit(self):
+        """The rules of the form also hold for the API: Sales cannot change a submitted request."""
+        request = self._request(self.sales_a)
+        own = request.with_user(self.sales_a)
+        own.line_ids.qty = 4.0  # draft: free to change
+        for vals in ({"state": "done"}, {"name": "SPL/X"}, {"date_done": "2026-12-30"}):
+            with self.assertRaises(UserError):
+                own.write(vals)
+        with self.assertRaises(AccessError):
+            own.location_dest_id = self.loc_sl
+        own.action_submit()
+        for action in (
+            lambda: own.write({"partner_id": self.env.user.partner_id.id}),
+            lambda: own.write({"state": "draft"}),
+            lambda: own.line_ids.write({"qty": 99}),
+            lambda: own.line_ids.unlink(),
+            lambda: own.write({"line_ids": [Command.create({"product_id": self.product.id, "qty": 9})]}),
+        ):
+            with self.assertRaises(UserError):
+                action()
+        with self.assertRaises(AccessError):  # only the cutting admin fills the cut qty
+            own.line_ids.qty_cut = 9
+        own.note = "Tolong cepat"  # still open until it is processed
+        self.assertEqual((request.state, request.line_ids.qty, request.note), ("submitted", 4.0, "Tolong cepat"))
+
+        cutter = request.with_user(self.cutter)
+        cutter.line_ids.write({"qty_cut": 3.5, "location_src_id": self.sam0500.id})
+        with self.assertRaises(UserError):
+            cutter.line_ids.qty = 1
+        cutter._process()
+        for action in (lambda: own.write({"note": "x"}), lambda: cutter.line_ids.write({"qty_cut": 1})):
+            with self.assertRaises(UserError):
+                action()
+        self.assertEqual(request.picking_ids.move_ids.product_uom_qty, 3.5)
+
+    def test_create_cannot_skip_the_flow(self):
+        request = self.env["mst.sample.request"].with_user(self.sales_a).with_context(default_state="done").create({
+            "name": "New", "partner_id": self.customer.id, "state": "done", "date_done": "2026-12-30",
+            "location_dest_id": self.loc_sl.id,
+            "line_ids": [Command.create({"product_id": self.product.id, "qty": 2, "qty_cut": 50})]})
+        self.assertEqual((request.state, request.date_done, request.line_ids.qty_cut), ("draft", False, 0))
+        self.assertTrue(request.name.startswith("SPL/"))
+        self.assertEqual(request.location_dest_id, self.loc_mst)
+
+    def test_form_for_sales_and_cutter(self):
+        """The screens keep working: sales fills and submits, the cutting admin fills the cut qty."""
+        form = Form(self.env["mst.sample.request"].with_user(self.sales_a))
+        form.partner_id = self.customer
+        with form.line_ids.new() as line:
+            line.product_id = self.product
+            line.qty = 2
+        request = form.save()
+        self.assertTrue(request.name.startswith("SPL/"))
+        with Form(request) as form, form.line_ids.edit(0) as line:
+            line.qty = 5
+        request.action_submit()
+        with Form(request.with_user(self.cutter)) as form, form.line_ids.edit(0) as line:
+            line.qty_cut = 4.5
+        self.assertEqual((request.line_ids.qty, request.line_ids.qty_cut), (5, 4.5))
+        with Form(request) as form, self.assertRaises(AssertionError), form.line_ids.edit(0) as line:
+            line.qty_cut = 1  # readonly for sales
+
+    def test_yards_and_kg_apart(self):
+        """Metres become yards, kg is added up on its own."""
+        Product = self.env["product.product"]
+        products = {unit: Product.create({"name": unit, "type": "product", "uom_id": self.env.ref(unit).id,
+                                          "uom_po_id": self.env.ref(unit).id})
+                    for unit in ("uom.product_uom_yard", "uom.product_uom_meter", "uom.product_uom_kgm")}
+        request = self._request(self.sales_a, line_ids=[
+            Command.create({"product_id": p.id, "qty": 10}) for p in products.values()])
+        self.assertAlmostEqual(request.qty_total, 20.94, places=2)  # 10 y + 10 m
+        self.assertEqual((request.qty_kg, request.product_count), (10, 3))
+        self._submit(request)
+        self.env.flush_all()
+        rows = self.env["mst.sample.request.report"].search([("request_id", "=", request.id)])
+        self.assertAlmostEqual(sum(rows.mapped("qty")), 20.94, places=2)
+        self.assertAlmostEqual(sum(rows.mapped("qty_cut_kg")), 10)
+
+    def test_reopen_free(self):
+        """All transfers cancelled: the cutting admin opens the request again and processes it anew."""
+        request = self._request(self.sales_a)
+        self._submit(request)
+        cutter = request.with_user(self.cutter)
+        cutter._process()
+        first = request.picking_ids
+        self.assertFalse(cutter.can_reopen)
+        with self.assertRaises(UserError):
+            cutter.action_reopen()
+        first.action_cancel()
+        self.assertEqual((request.state, cutter.can_reopen), ("processing", True))
+        with self.assertRaises(AccessError):
+            request.with_user(self.sales_a).action_reopen()
+        cutter.action_reopen()
+        self.assertEqual((request.state, bool(request.line_ids.move_id)), ("submitted", False))
+        self.assertIn(self.cutter, request.activity_ids.user_id)
+        cutter._process()
+        second = request.picking_ids - first
+        second.move_ids.write({"quantity": 3.0, "picked": True})
+        second.button_validate()
+        self.assertEqual(request.state, "done")
+
+    def test_reopen_paid(self):
+        request = self._request(self.sales_a, "paid", price=45000)
+        self._submit(request)
+        cutter = request.with_user(self.cutter)
+        cutter._process()
+        old = request.sale_order_id
+        old._action_cancel()
+        self.assertTrue(cutter.can_reopen)
+        cutter.action_reopen()
+        cutter._reject("Customer batal")
+        self.assertEqual((request.state, bool(request.sale_order_id)), ("rejected", False))
+
+    def test_one_transfer_done_other_cancelled(self):
+        """Two source locations: when one transfer is done, cancelling the other finishes the request."""
+        request = self._request(self.sales_a, line_ids=[
+            Command.create({"product_id": self.product.id, "qty": 1}) for _i in range(2)])
+        self._submit(request)
+        request.line_ids[1].location_src_id = self.sam0500
+        request.with_user(self.cutter)._process()
+        first, second = request.picking_ids
+        first.move_ids.write({"quantity": 1.0, "picked": True})
+        first.button_validate()
+        self.assertEqual(request.state, "processing")
+        second.action_cancel()
+        self.assertEqual(request.state, "done")

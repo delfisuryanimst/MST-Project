@@ -25,23 +25,34 @@ class SampleRequestReport(models.Model):
     company_id = fields.Many2one("res.company", readonly=True)
     qty = fields.Float("Qty diminta (y)", readonly=True)
     qty_cut = fields.Float("Qty potong (y)", readonly=True)
+    qty_kg = fields.Float("Qty diminta (kg)", readonly=True)
+    qty_cut_kg = fields.Float("Qty potong (kg)", readonly=True)
     process_days = fields.Float("Lama proses (hari)", readonly=True, group_operator="avg",
                                 help="From Diajukan to Selesai.")
     converted = fields.Boolean("Jadi SO 90 hari", readonly=True)
     converted_count = fields.Integer("# Jadi SO 90 hari", readonly=True)
 
     def init(self):
+        yard, kg = self.env.ref("uom.product_uom_yard"), self.env.ref("uom.product_uom_kgm")
+        # Every qty is in the unit of the product: length to yards, weight to kg, other units are not added up.
+        convert = "CASE WHEN u.category_id = %s.category_id THEN l.%s / u.factor * %s.factor ELSE 0 END"
         tools.drop_view_if_exists(self.env.cr, self._table)
         self.env.cr.execute("""
             CREATE VIEW %s AS (
                 SELECT l.id, r.id AS request_id, r.date_submit, r.date_done, r.user_id, r.team_id, r.partner_id,
-                       l.product_id, r.sample_type, r.state, r.location_dest_id, r.company_id, l.qty, l.qty_cut,
+                       l.product_id, r.sample_type, r.state, r.location_dest_id, r.company_id,
+                       %s AS qty, %s AS qty_cut, %s AS qty_kg, %s AS qty_cut_kg,
                        EXTRACT(EPOCH FROM r.date_done - r.date_submit) / 86400.0 AS process_days,
                        conv.found AS converted,
                        CASE WHEN conv.found THEN 1 ELSE 0 END AS converted_count
                   FROM mst_sample_request_line l
                   JOIN mst_sample_request r ON r.id = l.request_id
                   JOIN res_partner rp ON rp.id = r.partner_id
+                  JOIN product_product pp ON pp.id = l.product_id
+                  JOIN product_template pt ON pt.id = pp.product_tmpl_id
+                  JOIN uom_uom u ON u.id = pt.uom_id
+                  JOIN uom_uom y ON y.id = %s
+                  JOIN uom_uom k ON k.id = %s
                  CROSS JOIN LATERAL (
                        SELECT r.date_done IS NOT NULL AND EXISTS (
                            SELECT 1
@@ -57,4 +68,5 @@ class SampleRequestReport(models.Model):
                        ) AS found
                  ) conv
             )
-        """ % self._table)
+        """ % (self._table, convert % ("y", "qty", "y"), convert % ("y", "qty_cut", "y"),
+               convert % ("k", "qty", "k"), convert % ("k", "qty_cut", "k"), yard.id, kg.id))

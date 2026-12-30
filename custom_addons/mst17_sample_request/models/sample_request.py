@@ -12,6 +12,13 @@ STATES = [
     ("done", "Selesai"),
     ("rejected", "Ditolak"),
 ]
+# The form only makes fields readonly; these lists keep the same rule for the API and imports.
+SYSTEM_FIELDS = {"name", "team_id", "entry_uid", "state", "reject_reason", "sale_order_id", "picking_ids",
+                 "date_submit", "date_done"}
+DRAFT_FIELDS = {"user_id", "partner_id", "sample_type", "purpose", "company_id"}
+OPEN_FIELDS = {"location_dest_id", "date_need", "note"}  # until the request is processed
+LINE_DRAFT_FIELDS = {"product_id", "qty", "price_unit"}
+LINE_CUT_FIELDS = {"location_src_id", "qty_cut"}  # filled by the cutting admin
 
 
 class SampleRequest(models.Model):
@@ -49,14 +56,18 @@ class SampleRequest(models.Model):
     document_names = fields.Char("Dokumen hasil", compute="_compute_document_names")
     picking_count = fields.Integer("Transfer", compute="_compute_document_names")
     has_quotation = fields.Boolean(compute="_compute_document_names")
+    can_reopen = fields.Boolean(compute="_compute_can_reopen")
     date_submit = fields.Datetime("Tgl ajukan", readonly=True, copy=False)
     date_done = fields.Datetime("Tgl selesai", readonly=True, copy=False)
     line_ids = fields.One2many("mst.sample.request.line", "request_id", "Produk", copy=True)
     product_count = fields.Integer("Jumlah produk", compute="_compute_totals", store=True)
-    qty_total = fields.Float("Qty (y)", compute="_compute_totals", store=True, digits="Product Unit of Measure")
+    qty_total = fields.Float("Qty (y)", compute="_compute_totals", store=True, digits="Product Unit of Measure",
+                             help="Only products sold by length; metres are converted to yards.")
+    qty_kg = fields.Float("Qty (kg)", compute="_compute_totals", store=True, digits="Product Unit of Measure")
     amount_total = fields.Float("Total (sebelum pajak)", compute="_compute_totals", store=True)
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
     is_admin_sales = fields.Boolean(compute="_compute_is_admin_sales")
+    is_cutter = fields.Boolean(compute="_compute_is_admin_sales")
 
     @api.depends("user_id")
     def _compute_team_id(self):
@@ -78,6 +89,14 @@ class SampleRequest(models.Model):
             request.picking_count = len(documents.picking_ids)
             request.has_quotation = bool(documents.sale_order_id)
 
+    @api.depends("state", "sample_type", "picking_ids.state", "sale_order_id.state")
+    def _compute_can_reopen(self):
+        """Every document of the request was cancelled (or deleted), so it would stay Diproses for ever."""
+        for request in self:
+            documents = request.sudo()
+            documents = documents.picking_ids if request.sample_type == "free" else documents.sale_order_id
+            request.can_reopen = request.state == "processing" and all(d.state == "cancel" for d in documents)
+
     def action_view_pickings(self):
         self.ensure_one()
         action = self.env["ir.actions.act_window"]._for_xml_id("stock.action_picking_tree_all")
@@ -97,17 +116,21 @@ class SampleRequest(models.Model):
             "res_id": self.sale_order_id.id,
         }
 
-    @api.depends("line_ids.qty", "line_ids.price_unit")
+    @api.depends("line_ids.qty", "line_ids.price_unit", "line_ids.product_id.uom_id")
     def _compute_totals(self):
+        yard, kg = self.env.ref("uom.product_uom_yard"), self.env.ref("uom.product_uom_kgm")
         for request in self:
             lines = request.line_ids
             request.product_count = len(lines)
-            request.qty_total = sum(lines.mapped("qty"))
+            request.qty_total, request.qty_kg = [
+                sum(line.uom_id._compute_quantity(line.qty, unit, round=False)
+                    for line in lines if line.uom_id.category_id == unit.category_id) for unit in (yard, kg)]
             request.amount_total = sum(line.qty * line.price_unit for line in lines)
 
     @api.depends_context("uid")
     def _compute_is_admin_sales(self):
         self.is_admin_sales = self.env.user.has_group(GROUP_ADMIN_SALES)
+        self.is_cutter = self.env.user.has_group(GROUP_CUTTER)
 
     # ------------------------------------------------------------------ requester
 
@@ -120,15 +143,36 @@ class SampleRequest(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             self._check_requester(vals.get("user_id"))
+            if not self.env.su:
+                for name in SYSTEM_FIELDS:
+                    vals.pop(name, None)
+                if not self.env.user.has_group(GROUP_ADMIN_SALES):
+                    vals.pop("location_dest_id", None)
+                # Given here, so a default_... in the context cannot fill them.
+                vals.update(state="draft", reject_reason=False, sale_order_id=False, date_submit=False, date_done=False)
             vals["entry_uid"] = self.env.uid
-            if vals.get("name", _("Baru")) == _("Baru"):
-                vals["name"] = self.env["ir.sequence"].next_by_code("mst.sample.request") or _("Baru")
+            if vals.get("name", "New") in ("New", _("New")):
+                vals["name"] = self.env["ir.sequence"].next_by_code("mst.sample.request") or _("New")
         return super().create(vals_list)
 
     def write(self, vals):
         if "user_id" in vals:
             self._check_requester(vals["user_id"])
+        if not self.env.su:
+            self._check_locked(vals)
         return super().write(vals)
+
+    def _check_locked(self, vals):
+        """Same rules as the readonly fields of the form. The buttons write with server rights."""
+        if SYSTEM_FIELDS & set(vals):
+            raise UserError(_("Status dan data hasil proses hanya berubah lewat tombol."))
+        if "location_dest_id" in vals and not self.env.user.has_group(GROUP_ADMIN_SALES):
+            raise AccessError(_("Hanya Admin Sales yang dapat mengubah lokasi tujuan."))
+        for request in self:
+            if DRAFT_FIELDS & set(vals) and request.state != "draft":
+                raise UserError(_("%s sudah diajukan, jadi datanya tidak bisa diubah.", request.name))
+            if OPEN_FIELDS & set(vals) and request.state not in ("draft", "submitted"):
+                raise UserError(_("%s sudah diproses atau ditolak, jadi datanya tidak bisa diubah.", request.name))
 
     def unlink(self):
         if any(request.state != "draft" for request in self):
@@ -146,14 +190,15 @@ class SampleRequest(models.Model):
             if any(line.qty <= 0 for line in request.line_ids):
                 raise UserError(_("%s: qty setiap produk harus lebih dari 0.", request.name))
             if request.sample_type == "paid" and any(line.price_unit <= 0 for line in request.line_ids):
-                raise UserError(_("%s: sampel berbayar wajib diisi Harga/y untuk setiap produk.", request.name))
+                raise UserError(_("%s: sampel berbayar wajib diisi harga untuk setiap produk.", request.name))
             if not request.location_dest_id:
                 raise UserError(_("%s: lokasi tujuan belum diatur (Sales Team atau pengaturan perusahaan).",
                                   request.name))
-        self.write({"state": "submitted", "date_submit": fields.Datetime.now()})
-        for line in self.line_ids:
+        self.sudo().write({"state": "submitted", "date_submit": fields.Datetime.now()})
+        lines = self.sudo().line_ids
+        for line in lines:
             line.qty_cut = line.qty_cut or line.qty
-        self.line_ids._suggest_location()
+        lines._suggest_location()
         self._notify_cutters()
         return True
 
@@ -210,8 +255,21 @@ class SampleRequest(models.Model):
             self._create_pickings()
         else:
             self._create_quotation()
-        self.state = "processing"
+        self.sudo().state = "processing"
         self.sudo().activity_feedback(["mail.mail_activity_data_todo"])
+
+    def action_reopen(self):
+        """Back to Diajukan when all documents were cancelled, to process again or to reject."""
+        self._check_cutter()
+        for request in self:
+            if not request.can_reopen:
+                raise UserError(_("%s hanya bisa dibuka lagi kalau semua dokumennya sudah dibatalkan.", request.name))
+            documents = request.document_names
+            request.sudo().write({"state": "submitted", "sale_order_id": False})
+            request.sudo().line_ids.move_id = False
+            request.message_post(body=_("Dibuka lagi karena semua dokumennya dibatalkan: %s", documents or "-"))
+        self._notify_cutters()
+        return True
 
     def _create_pickings(self):
         """One Internal Transfer per source location, one move per line."""
@@ -244,11 +302,11 @@ class SampleRequest(models.Model):
                 }) for line in lines],
             })
             for line, move in zip(lines, picking.move_ids.sorted("id")):
-                line.move_id = move
+                line.sudo().move_id = move
             picking.action_confirm()
 
     def _create_quotation(self):
-        self.sale_order_id = self.env["sale.order"].sudo().create({
+        self.sudo().sale_order_id = self.env["sale.order"].sudo().create({
             "partner_id": self.partner_id.id,
             "user_id": self.user_id.id,
             "team_id": self.team_id.id,
@@ -268,7 +326,7 @@ class SampleRequest(models.Model):
         self._check_submitted()
         if not (reason or "").strip():
             raise UserError(_("Alasan wajib diisi."))
-        self.write({"state": "rejected", "reject_reason": reason})
+        self.sudo().write({"state": "rejected", "reject_reason": reason})
         self.sudo().activity_feedback(["mail.mail_activity_data_todo"])
 
     def _check_done(self):
@@ -295,15 +353,47 @@ class SampleRequestLine(models.Model):
     product_id = fields.Many2one(
         "product.product", "Produk", required=True, domain=[("type", "in", ("product", "consu"))])
     uom_id = fields.Many2one(related="product_id.uom_id", string="Satuan")
-    qty = fields.Float("Diminta (y)", required=True, default=1.0, digits="Product Unit of Measure")
-    price_unit = fields.Float("Harga/y", digits="Product Price")
+    qty = fields.Float("Diminta", required=True, default=1.0, digits="Product Unit of Measure")
+    price_unit = fields.Float("Harga/satuan", digits="Product Price")
     location_src_id = fields.Many2one(
-        "stock.location", "Lokasi asal potong", domain=[("usage", "=", "internal")])
+        "stock.location", "Lokasi asal potong", domain=[("usage", "=", "internal")], copy=False)
     qty_free = fields.Float(
         "Stok lokasi", compute="_compute_qty_free", digits="Product Unit of Measure",
         help="Free stock (on hand minus reserved) of the product in the source location.")
-    qty_cut = fields.Float("Qty potong", digits="Product Unit of Measure")
+    qty_cut = fields.Float("Qty potong", digits="Product Unit of Measure", copy=False)
     move_id = fields.Many2one("stock.move", "Move", readonly=True, copy=False)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            for vals in vals_list:
+                vals.update(location_src_id=False, qty_cut=0.0, move_id=False)  # filled after Ajukan
+        lines = super().create(vals_list)
+        lines._check_draft()
+        return lines
+
+    def write(self, vals):
+        if not self.env.su:
+            if {"move_id", "request_id"} & set(vals):
+                raise UserError(_("Baris tidak bisa dipindah ke permintaan atau move lain."))
+            if LINE_DRAFT_FIELDS & set(vals):
+                self._check_draft()
+            if LINE_CUT_FIELDS & set(vals):
+                self.request_id._check_cutter()
+                self.request_id._check_submitted()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_draft()
+        return super().unlink()
+
+    def _check_draft(self):
+        """Products, qty and price are fixed once the request is submitted."""
+        if self.env.su:
+            return
+        for request in self.request_id:
+            if request.state != "draft":
+                raise UserError(_("%s sudah diajukan, jadi produk, qty dan harganya tidak bisa diubah.", request.name))
 
     def _free_qty(self, location):
         self.ensure_one()
