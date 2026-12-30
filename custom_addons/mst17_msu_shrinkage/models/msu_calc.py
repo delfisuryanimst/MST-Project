@@ -56,6 +56,7 @@ class MsuCalc(ShrinkageCalc):
 
     def _load_qc(self):
         """QC with a yard counter, from the WH/QCP transfer of the PO line itself."""
+        self._load_went_back()
         line_of = {(m.picking_id.id, m.product_id.id): self.line_of[m.purchase_line_id.id]
                    for m in self.moves if "WH/QCP" in (m.picking_id.name or "")}
         self.qc = defaultdict(lambda: dict.fromkeys(("test", "counter", "pass", "down", "bs", "difference"), 0.0))
@@ -65,7 +66,7 @@ class MsuCalc(ShrinkageCalc):
             domain.append(("x_cancelled", "=", False))
         for q in Check.search(domain):
             line = line_of.get((q.picking_id.id, q.product_id.id))
-            if not line or (q.lot_name or "").strip().upper() in self.admin_lots:
+            if not line or self._is_returned_qc(q):
                 continue
             total = self.qc[line]
             total["test"] += q.qty_to_test

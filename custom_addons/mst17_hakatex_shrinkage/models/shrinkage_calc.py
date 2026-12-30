@@ -153,22 +153,28 @@ class ShrinkageCalc:
         products = is_receipt(p) and self.admin_products.get(p.name.upper())
         return not products or move.product_id.id in products
 
-    def _load_qc(self):
-        """QC per product, only from WH/QCP and with a yard counter. Shared by all PO lines of the product.
-        QC done before the roll went back to the vendor is left out; QC after it came in again counts."""
-        went_back = {}  # (product, lot): last return date
+    def _load_went_back(self):
+        self.went_back = {}  # (product, lot): last date the roll went back to the vendor
         for move in self.moves:
             if move.state == 'done' and move.location_dest_id.usage == 'supplier':
                 for lot in move_lots(move):
                     key, date = (move.product_id.id, lot), move.picking_id.date_done or move.date
-                    went_back[key] = max(date, went_back.get(key, date))
+                    self.went_back[key] = max(date, self.went_back.get(key, date))
+
+    def _is_returned_qc(self, q):
+        """QC done before the roll went back to the vendor is left out; QC after it came in again counts."""
+        lot = (q.lot_name or '').strip().upper()
+        back = self.went_back.get((q.product_id.id, lot))
+        return (q.picking_id.date_done or q.create_date) <= back if back else lot in self.admin_lots
+
+    def _load_qc(self):
+        """QC per product, only from WH/QCP and with a yard counter. Shared by all PO lines of the product."""
+        self._load_went_back()
         self.qc = defaultdict(lambda: dict.fromkeys(('test', 'counter', 'pass', 'down', 'bs', 'difference'), 0.0))
         Check = self.env['sh.quality.check.line']
         for q in Check.search([('product_id', 'in', self.lines.product_id.ids), ('picking_id.name', 'ilike', 'WH/QCP'),
                                ('yard_counter_qty', '!=', 0)]):
-            lot = (q.lot_name or '').strip().upper()
-            back = went_back.get((q.product_id.id, lot))
-            if (q.picking_id.date_done or q.create_date) <= back if back else lot in self.admin_lots:
+            if self._is_returned_qc(q):
                 continue
             total = self.qc[q.product_id.id]
             total['test'] += q.qty_to_test

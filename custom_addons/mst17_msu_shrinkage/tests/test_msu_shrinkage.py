@@ -48,8 +48,10 @@ class TestMsuShrinkage(TransactionCase):
     def _return(self, line, qty, name="WH/OUT/MSU1", **vals):
         return self._move(name, line, qty, self.stock, self.supplier, self.warehouse.out_type_id, **vals)
 
-    def _qc(self, line, name="WH/QCP/MSU1", **qty):
+    def _qc(self, line, name="WH/QCP/MSU1", date=None, **qty):
         move = self._move(name, line, 1, self.stock, self.stock, self.warehouse.int_type_id)
+        if date:
+            move.picking_id.date_done = date
         self.env["sh.quality.check.line"].create({"product_id": line.product_id.id, "picking_id": move.picking_id.id, **qty})
 
     def _usage(self, po, qty, uom="m"):
@@ -130,6 +132,38 @@ class TestMsuShrinkage(TransactionCase):
         self.assertEqual((row.total_finish, row.qty_return, row.qty_admin_return), (850, 50, 100))
         self.assertEqual((row.total_a, row.total_b_finish), (750, 100))
         self.assertAlmostEqual(row.qty_b, 85, 2, "grades go down in proportion")
+
+    def _roll(self, move, lot, date):
+        move.move_line_ids.lot_name = lot
+        move.picking_id.date_done = date
+
+    def test_returned_rolls_are_not_in_qc(self):
+        po = self._po((self.red, 100))
+        line = po.order_line
+        self._roll(self._receive(line, 60, qty_a0=60), "R1", "2026-01-05")
+        self._roll(self._receive(line, 40, name="WH/IN/MSU2", qty_a0=40), "R2", "2026-01-05")
+        self._qc(line, date="2026-01-10", lot_name="r1 ", qty_to_test=60, yard_counter_qty=58, pass_qty=38, down_qty=20)
+        self._qc(line, name="WH/QCP/MSU2", date="2026-01-10", lot_name="R2", qty_to_test=40, yard_counter_qty=39, pass_qty=39)
+        row = self._rows(po)
+        self.assertEqual((row.qty_to_test, row.qty_down, row.total_finish), (100, 20, 97))
+        self._roll(self._return(line, 60, origin="Return of WH/IN/MSU1"), "R1", "2026-01-20")
+        row = self._rows(po)
+        self.assertEqual((row.qty_to_test, row.yard_counter, row.qty_down, row.total_finish), (40, 39, 0, 39))
+        self._roll(self._receive(line, 55, name="WH/IN/MSU3", qty_a0=55), "R1", "2026-01-25")
+        self._qc(line, name="WH/QCP/MSU3", date="2026-01-30", lot_name="R1", qty_to_test=55, yard_counter_qty=54, pass_qty=52, down_qty=2)
+        row = self._rows(po)
+        self.assertEqual((row.qty_to_test, row.qty_down, row.total_finish), (95, 2, 93), "only the new QC of the roll counts")
+
+    def test_returned_admin_roll_is_not_in_qc(self):
+        po = self._po((self.red, 100))
+        line = po.order_line
+        self._roll(self._receive(line, 100, qty_a0=100), "R1", "2026-01-05")
+        self._qc(line, date="2026-01-10", lot_name="R1", qty_to_test=100, yard_counter_qty=90, pass_qty=90)
+        self._roll(self._return(line, 100, origin="Return of WH/IN/MSU1", note="<p>RETUR ADMIN</p>"), "R1", "2026-01-20")
+        self._roll(self._receive(line, 100, name="WH/IN/MSU2", qty_a0=100), "R1", "2026-01-20 10:00:00")
+        self._qc(line, name="WH/QCP/MSU2", date="2026-01-21", lot_name="R1", qty_to_test=100, yard_counter_qty=95, pass_qty=95)
+        row = self._rows(po)
+        self.assertEqual((row.qty_to_test, row.yard_counter, row.total_finish), (100, 95, 95))
 
     def test_not_valid_grades(self):
         """P00870: A was filled with the whole receipt."""
