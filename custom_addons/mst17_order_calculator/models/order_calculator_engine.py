@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import escape_psql
 
 PARAM = "mst17_order_calculator."
 SCENARIOS = ("p25", "p50", "p90")
@@ -21,9 +22,12 @@ LATE_SO_DAYS = 14
 MIN_HISTORY_SAMPLES = 20
 DISCLAIMER = "Perhitungan ini adalah estimasi dari data Odoo dan histori pengiriman, bukan janji kirim."
 GREIGE_TIPS = {
-    "yes": "Greige cukup, tidak perlu menunggu greige. Booking greige dulu sebelum quotation.",
-    "no": "Greige belum cukup, ditambah waktu makloon greige. Booking greige dulu sebelum quotation.",
+    "yes": "cukup, tidak perlu menunggu greige. Booking greige dulu sebelum quotation.",
+    "no": "belum cukup, ditambah waktu makloon greige. Booking greige dulu sebelum quotation.",
 }
+GREIGE_ALLOWANCE = 1.1  # greige needed per finished quantity (shrinkage and loss), as MST Mobile
+# FDD appendix B; used while the history parameter of an older install has no "delay_subcon".
+DELAY_SUBCON = {"n": 1242, "p25": -4, "p50": 2, "p90": 29}
 
 
 def _fmt(number):
@@ -88,6 +92,78 @@ class OrderCalculatorEngine(models.AbstractModel):
         return bookings
 
     @api.model
+    def _held(self, env, products, warehouses, quant_domain):
+        """{product id: {rack, qc, excluded}} and the names of the QC locations with stock.
+        Stock location = rack, input / quality control location = QC (standard warehouse fields);
+        sub-locations with a role override it. The nearest one decides, other locations are not counted."""
+        roles = [(loc, loc.order_calc_role) for loc in env["stock.location"].search(
+            [("warehouse_id", "in", warehouses.ids), ("order_calc_role", "!=", False)])]
+        for warehouse in warehouses:
+            roles += [(warehouse.lot_stock_id, "rack"), (warehouse.wh_input_stock_loc_id, "qc"),
+                      (warehouse.wh_qc_stock_loc_id, "qc")]
+        roles = sorted((r for r in roles if r[0]), key=lambda r: -len(r[0].parent_path))
+        held, qc_names = {p.id: {"rack": 0.0, "qc": 0.0, "excluded": 0.0} for p in products}, set()
+        for product, location, quantity in env["stock.quant"]._read_group(
+                [("product_id", "in", products.ids)] + quant_domain, ["product_id", "location_id"], ["quantity:sum"]):
+            match = next(((loc, r) for loc, r in roles if location.parent_path.startswith(loc.parent_path)), None)
+            if match:
+                held[product.id][match[1]] += quantity
+                if match[1] == "qc" and quantity:
+                    qc_names.add(match[0].name)
+        return held, qc_names
+
+    @api.model
+    def _greige(self, env, product, warehouses):
+        """Free greige of the article (rack minus everything that still has to go out), in the product's unit.
+        The article is the product tag: "Nero" on the finished product, "Grg Nero" or "Nero" on the greige."""
+        article = (product.all_product_tag_ids[:1].name or "").strip()
+        if not article:
+            return None
+        tags = env["product.tag"].search([
+            "|", ("name", "=ilike", escape_psql(article)), ("name", "=ilike", escape_psql("Grg " + article))])
+        greige = env["product.product"].with_context(warehouse=warehouses.ids).search([
+            ("categ_id.order_calc_greige", "=", True), ("all_product_tag_ids", "in", tags.ids)])
+        greige = greige.filtered(lambda p: p.uom_id.category_id == product.uom_id.category_id)
+        if not greige:
+            return None
+        quant_domain, _in_domain, out_domain = greige._get_domain_locations()
+        held = self._held(env, greige, warehouses, quant_domain)[0]
+        outgoing = dict(env["stock.move"]._read_group(
+            [("product_id", "in", greige.ids), ("state", "in", OPEN_MOVE_STATES)] + out_domain,
+            ["product_id"], ["product_qty:sum"]))
+        return {"article": article, "free": sum(
+            p.uom_id._compute_quantity(held[p.id]["rack"] - outgoing.get(p, 0.0), product.uom_id) for p in greige)}
+
+    @api.model
+    def _at_vendor(self, env, product, warehouses, today):
+        """Quantity still at the subcontracting vendor (when installed). What is received or already on a
+        receipt is not in remaining_qty. Only the stage leaves this method, never the vendor or number."""
+        if "subcontracting.line" not in env:
+            return []
+        process = "sku_process_id" in product._fields and product.sku_process_id.name or ""
+        supply = []
+        for line in env["subcontracting.line"].search([
+                ("product_id", "=", product.id), ("subcon_id.state", "=", "process"), ("remaining_qty", ">", 0),
+                ("subcon_id.warehouse_id", "in", warehouses.ids)], order="expected_arrival_date, id"):
+            stage = line.vendor_state.name or ""
+            if stage.strip().lower().startswith(("cl", "selesai")):  # Closed, also typed as close / clsoe
+                continue
+            ordered = line.subcon_id.order_date
+            date = line.expected_arrival_date or ordered or today
+            supply.append({
+                "qty": line.uom_id._compute_quantity(line.remaining_qty, product.uom_id),
+                "date": date,
+                "day": (date - today).days,
+                "kind": "Produksi di vendor · " + (stage or "belum ada status"),
+                "import": False,
+                "stage": stage or "belum ada status",
+                # The planned date is only a real plan when it was changed after ordering.
+                "ordered_day": (ordered - today).days if ordered and date == ordered else None,
+                "process": " ".join(process.split()),
+            })
+        return supply
+
+    @api.model
     def _product_data(self, product):
         """Stock, incoming and outgoing of one product in the warehouses allowed for the user.
         Read with sudo: sales users may not read POs or other sales' orders, only this summary leaves."""
@@ -97,22 +173,8 @@ class OrderCalculatorEngine(models.AbstractModel):
         product = product.sudo().with_context(warehouse=warehouses.ids)
         quant_domain, in_domain, out_domain = product._get_domain_locations()
 
-        # Stock location = rack, input / quality control location = QC (standard warehouse fields);
-        # sub-locations with a role override it. The nearest one decides, other locations are not counted.
-        roles = [(loc, loc.order_calc_role) for loc in env["stock.location"].search(
-            [("warehouse_id", "in", warehouses.ids), ("order_calc_role", "!=", False)])]
-        for warehouse in warehouses:
-            roles += [(warehouse.lot_stock_id, "rack"), (warehouse.wh_input_stock_loc_id, "qc"),
-                      (warehouse.wh_qc_stock_loc_id, "qc")]
-        roles = sorted((r for r in roles if r[0]), key=lambda r: -len(r[0].parent_path))
-        held, qc_names = {"rack": 0.0, "qc": 0.0, "excluded": 0.0}, set()
-        for location, quantity in env["stock.quant"]._read_group(
-                [("product_id", "=", product.id)] + quant_domain, ["location_id"], ["quantity:sum"]):
-            match = next(((loc, r) for loc, r in roles if location.parent_path.startswith(loc.parent_path)), None)
-            if match:
-                held[match[1]] += quantity
-                if match[1] == "qc" and quantity:
-                    qc_names.add(match[0].name)
+        held, qc_names = self._held(env, product, warehouses, quant_domain)
+        held = held[product.id]
 
         country = self.env.company.country_id
         Move = env["stock.move"]
@@ -130,6 +192,8 @@ class OrderCalculatorEngine(models.AbstractModel):
                 "kind": "PO" if order else (move.picking_type_id.name or "Masuk"),
                 "import": bool(order and vendor_country and vendor_country != country),
             })
+
+        supply += self._at_vendor(env, product, warehouses, today)
 
         demand = []
         out_moves = Move.search(open_domain + out_domain, order="date, id")
@@ -166,6 +230,8 @@ class OrderCalculatorEngine(models.AbstractModel):
             "uom": product.uom_id.name,
             "fresh": product.categ_id.order_calc_fresh,
             "import": is_import,
+            "greige": self._greige(env, product, warehouses)
+            if product.categ_id.order_calc_fresh and not is_import else None,
             "qc": held["qc"],
             "qc_name": ", ".join(sorted(qc_names)),
             "rack": max(0.0, held["rack"]),
@@ -177,9 +243,7 @@ class OrderCalculatorEngine(models.AbstractModel):
     def _summary(self, product):
         data = self._product_data(product)
         hist = self._history()
-        incoming = sum(
-            x["qty"] for x in data["supply"]
-            if x["day"] >= -hist["delay_po_import" if x["import"] else "delay_po_local"]["p90"])
+        incoming = sum(x["qty"] for x in data["supply"] if self._supply_day(x, hist, "p50") is not None)
         return {
             "rack": data["rack"],
             "qc": data["qc"],
@@ -208,6 +272,24 @@ class OrderCalculatorEngine(models.AbstractModel):
 
     # ----------------------------------------------------------- calculation
 
+    @staticmethod
+    def _supply_day(x, hist, scenario):
+        """Day the goods are expected, or None when they are so late that they are not counted."""
+        if x.get("ordered_day") is not None:  # at the vendor without a real plan: production time from the order
+            lead = hist["process"].get(x["process"]) or hist["process"]["_all"]
+            return None if x["ordered_day"] < -lead["p90"] else x["ordered_day"] + lead[scenario]
+        if x.get("stage"):
+            delay = hist.get("delay_subcon", DELAY_SUBCON)
+        else:
+            delay = hist["delay_po_import" if x["import"] else "delay_po_local"]
+        if x["day"] < -delay["p90"]:
+            return None
+        return x["day"] + (max(0, delay["p25"]) if scenario == "p25" else delay[scenario])
+
+    def _supply_plan(self, data, x):
+        return "tanggal rencana belum diisi" if x.get("ordered_day") is not None \
+            else "rencana %s" % self._date(data, x["day"])
+
     def _stock_plan(self, data, hist, qty, scenario):
         qc_days = hist["qc_days"][scenario]
         events, stale = [{"day": 0, "qty": data["rack"], "label": "Siap di rak sekarang", "out": False,
@@ -216,13 +298,12 @@ class OrderCalculatorEngine(models.AbstractModel):
             events.append({"day": qc_days, "qty": data["qc"],
                            "label": "Selesai QC (sekarang di %s)" % data["qc_name"], "out": False})
         for x in data["supply"]:
-            delay = hist["delay_po_import" if x["import"] else "delay_po_local"]
-            if x["day"] < -delay["p90"]:
+            day = self._supply_day(x, hist, scenario)
+            if day is None:
                 stale.append(x)
                 continue
-            day = x["day"] + (max(0, delay["p25"]) if scenario == "p25" else delay[scenario])
             events.append({"day": max(day, 1) + qc_days, "qty": x["qty"], "out": False,
-                           "label": "%s (rencana %s)" % (x["kind"], self._date(data, x["day"]))})
+                           "label": "%s (%s)" % (x["kind"], self._supply_plan(data, x))})
         for x in data["demand"]:
             events.append({"day": max(0, x["day"]), "qty": -x["qty"], "out": True, "label": self._demand_label(data, x)})
         # Like MST Mobile: the rack comes first; then on the same day outgoing goes before incoming (FIFO).
@@ -378,6 +459,8 @@ class OrderCalculatorEngine(models.AbstractModel):
         if late:
             tips.append("%s SO lain sudah lewat tanggal tapi belum terkirim (%s). Tanyakan PPIC apakah masih berlaku."
                         % (len(late), q(sum(x["qty"] for x in late))))
+        tips += ["Barang masih di vendor (%s), %s, %s." % (x["stage"], q(x["qty"]), self._supply_plan(data, x))
+                 for x in data["supply"] if x.get("stage") and x not in plan["stale"]]
         if plan["free_now"] < qty:
             alternatives = self._alternatives(data)
             if alternatives:
@@ -394,8 +477,8 @@ class OrderCalculatorEngine(models.AbstractModel):
             tips.append("Kalau customer setuju, buat quotation dan Book Stock supaya qty terkunci.")
         warning = False
         if plan["stale"]:
-            warning = "Ada %s sisa PO lama (%s) yang tanggalnya sudah lewat jauh; tidak dihitung. Konfirmasi ke MD." % (
-                len(plan["stale"]), q(sum(x["qty"] for x in plan["stale"])))
+            warning = "Ada %s sisa %s lama (%s) yang tanggalnya sudah lewat jauh; tidak dihitung. Konfirmasi ke MD." % (
+                len(plan["stale"]), "PO / subkon" if any(x.get("stage") for x in plan["stale"]) else "PO", q(sum(x["qty"] for x in plan["stale"])))
 
         return {
             "alerts": [alert],
@@ -423,6 +506,11 @@ class OrderCalculatorEngine(models.AbstractModel):
 
     def _fresh_values(self, data, hist, qty, need_day, opts):
         start = (opts["approve_date"] - data["today"]).days if opts.get("approve_date") else 0
+        greige = data.get("greige")
+        opts = dict(opts)
+        by_data = opts.get("greige") not in ("yes", "no")  # "Sesuai data"
+        if by_data:
+            opts["greige"] = "yes" if greige and greige["free"] >= qty * GREIGE_ALLOWANCE else "no"
         parts = {s: self._fresh_parts(data, hist, opts, s) for s in SCENARIOS}
         end = {s: start + sum(p[1] for p in parts[s]) for s in SCENARIOS}
         alerts = [("info", "Fresh order%s: siap kirim ±%s" % (" impor" if data["import"] else "", self._date(data, end["p50"])),
@@ -449,8 +537,13 @@ class OrderCalculatorEngine(models.AbstractModel):
             source = "produksi " + ("semua proses" if process == "_all" else process)
         tips = ["Histori %s: %s–%s hari (n %s)." % (source, _round(lead["p25"]), _round(lead["p90"]), lead["n"])]
         if not data["import"]:
-            # "Sesuai data" needs greige stock per article, which is not linked yet: same as the mockup without data.
-            tips.append(GREIGE_TIPS.get(opts.get("greige"), "Data greige artikel tidak ditemukan; pilih manual."))
+            if not by_data:
+                tips.append("Greige " + GREIGE_TIPS[opts["greige"]])
+            elif greige:
+                tips.append("Greige %s (bebas %s): %s" % (
+                    greige["article"], self._qty(data, max(0.0, greige["free"])), GREIGE_TIPS[opts["greige"]]))
+            else:
+                tips.append("Data greige artikel tidak ditemukan; pilih manual.")
         return {
             "alerts": alerts,
             "columns": ["Skenario", "Tahapan (hari)", "Total", "Siap kirim"],

@@ -14,3 +14,6 @@ class ProductCategory(models.Model):
     _inherit = "product.category"
 
     order_calc_fresh = fields.Boolean(string="Jalur Fresh (Order Kalkulator)")
+    order_calc_greige = fields.Boolean(
+        string="Greige (Order Kalkulator)",
+        help="Stok kategori ini dibaca sebagai greige, dicocokkan lewat tag produk (mis. Nero dan Grg Nero).")

@@ -18,6 +18,7 @@
         <field name="arch" type="xml">
             <field name="parent_id" position="after">
                 <field name="order_calc_fresh"/>
+                <field name="order_calc_greige"/>
             </field>
         </field>
     </record>

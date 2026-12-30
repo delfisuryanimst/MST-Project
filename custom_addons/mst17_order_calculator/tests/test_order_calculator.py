@@ -114,7 +114,91 @@ class TestOrderCalculator(TransactionCase):
         imported = [label for label, _days in parts(self._data(fresh=True, imported=True), HIST, {}, "p50")]
         self.assertEqual(imported, ["PO impor → diterima", "QC", "Siapkan & kirim"])
 
+    def test_greige_by_data(self):
+        """R-04 "Sesuai data": enough free greige (need + 10%) skips the greige time."""
+        def result(greige, choice="auto"):
+            data = dict(self._data(fresh=True), greige=greige)
+            values = self.engine._fresh_values(data, HIST, 1000, None, {"greige": choice})
+            return "Greige (makloon)" in values["rows"][1]["cells"][1], values["tips"][1]
+        self.assertEqual(result({"article": "Nero", "free": 1100})[0], False)
+        waits, tip = result({"article": "Nero", "free": 1099})
+        self.assertTrue(waits)
+        self.assertTrue(tip.startswith("Greige Nero (bebas 1.099 yd): belum cukup"))
+        self.assertIn("bebas 0 yd", result({"article": "Nero", "free": -500})[1])
+        self.assertEqual(result(None), (True, "Data greige artikel tidak ditemukan; pilih manual."))
+        self.assertEqual(result({"article": "Nero", "free": 0}, "yes")[0], False)
+
+    def test_vendor_supply(self):
+        """Goods at the vendor: delay of subcontracting; without a real plan, the production time."""
+        def item(day, ordered=None):
+            return {"qty": 500, "day": day, "date": TODAY + timedelta(days=day), "import": False, "stage": "Dyeing",
+                    "kind": "Produksi di vendor · Dyeing", "ordered_day": ordered, "process": "P/D Reaktif"}
+        data = self._data()
+        data["supply"] = [item(10)]
+        self.assertEqual(self._ready(data, 500), {"p25": 11, "p50": 16, "p90": 60})
+        values = self.engine._stock_values(data, HIST, 500, None, {})
+        self.assertIn("Barang masih di vendor (Dyeing), 500 yd, rencana 22 Nov.", values["tips"])
+        data["supply"] = [item(-10, -10)]
+        self.assertEqual(self._ready(data, 500), {"p25": 18, "p50": 29, "p90": 67})
+        for old in (item(-30), item(-57, -57)):
+            data["supply"] = [old]
+            values = self.engine._stock_values(data, HIST, 500, None, {})
+            self.assertIn("sisa PO / subkon lama", values["warning"])
+            self.assertFalse(any("di vendor" in tip for tip in values["tips"]))
+
     # ---------------------------------------------------------- database
+    def test_greige_of_article(self):
+        """Greige is found by tag ("Nero" / "Grg Nero"); free = rack minus outgoing, in the product's unit."""
+        Tag, Category = self.env["product.tag"], self.env["product.category"]
+        finished, own, other = Tag.create([{"name": n} for n in ("Calc Nero", "GRG Calc Nero", "Grg Calc Nero 2")])
+        greige_categ = Category.create({"name": "Calc Greige", "order_calc_greige": True})
+        meter = self.env.ref("uom.product_uom_meter")
+
+        def greige(tag, uom, qty):
+            product = self.env["product.product"].create({
+                "name": "Grg", "type": "product", "categ_id": greige_categ.id, "uom_id": uom.id, "uom_po_id": uom.id,
+                "product_tag_ids": [Command.set(tag.ids)]})
+            self.env["stock.quant"]._update_available_quantity(product, self.wh.lot_stock_id, qty)
+            return product
+        in_meter = greige(own, meter, 914.4)
+        greige(finished, self.yard, 200)
+        greige(other, self.yard, 5000)
+        self.assertIsNone(self.engine._product_data(self.product)["greige"])  # no fresh category, no tag
+        self.product.categ_id = Category.create({"name": "Calc Fresh", "order_calc_fresh": True})
+        self.assertIsNone(self.engine._product_data(self.product)["greige"])
+        self.product.product_tag_ids = finished
+        self.assertAlmostEqual(self.engine._product_data(self.product)["greige"]["free"], 1200, places=1)
+        move = self.env["stock.move"].create({
+            "name": "out", "product_id": in_meter.id, "product_uom": meter.id, "product_uom_qty": 91.44,
+            "location_id": self.wh.lot_stock_id.id, "location_dest_id": self.env.ref("stock.stock_location_customers").id})
+        move._action_confirm()
+        data = self.engine.with_user(self.sales)._product_data(self.product)
+        self.assertAlmostEqual(data["greige"]["free"], 1100, places=1)
+
+    def test_goods_at_vendor(self):
+        """Open subcontracting lines are incoming; closed ones are not, and the vendor is not shown."""
+        if "subcontracting.line" not in self.env:
+            self.skipTest("subcontracting is not installed")
+        vendor = self.env["res.partner"].create({"name": "Calc Secret Vendor"})
+        dyeing, closed = self.env["subcontracting.state"].create([{"name": "Dyeing"}, {"name": "clsoe"}])
+        today = fields.Date.context_today(self.engine)
+        subcon = self.env["subcontracting"].create({
+            "vendor_id": vendor.id, "warehouse_id": self.wh.id, "order_date": today, "subcon_line_ids": [
+                Command.create({"product_id": self.product.id, "quantity": 1000, "quantity_produced": 400,
+                                "vendor_state": dyeing.id, "expected_arrival_date": today + timedelta(days=20)}),
+                Command.create({"product_id": self.product.id, "quantity": 50, "vendor_state": dyeing.id,
+                                "expected_arrival_date": today}),
+                Command.create({"product_id": self.product.id, "quantity": 70, "vendor_state": closed.id,
+                                "expected_arrival_date": today})]})
+        self.assertFalse(self.engine._product_data(self.product)["supply"])  # still a draft
+        subcon.state = "process"
+        supply = self.engine.with_user(self.sales)._product_data(self.product)["supply"]
+        self.assertEqual([(x["qty"], x["stage"], x["ordered_day"]) for x in supply], [(50, "Dyeing", 0), (600, "Dyeing", None)])
+        html = self.engine.with_user(self.sales)._render(self.product, 500)
+        self.assertIn("Barang masih di vendor (Dyeing)", html)
+        self.assertNotIn(vendor.name, html)
+        self.assertNotIn(subcon.name, html)
+
     def test_rack_qc_and_roles(self):
         """Rack = Stock, QC = Input and QC sub-locations, excluded sub-locations are not counted."""
         Quant, Location = self.env["stock.quant"], self.env["stock.location"]
