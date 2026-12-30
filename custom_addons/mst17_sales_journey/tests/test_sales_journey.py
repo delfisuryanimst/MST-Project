@@ -1,7 +1,10 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
+
+from freezegun import freeze_time
+from lxml import etree
 
 from odoo import Command, fields
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import Form, TransactionCase, tagged
 
 
 @tagged("post_install", "-at_install")
@@ -72,7 +75,7 @@ class TestSalesJourney(TransactionCase):
         data = self._journey(ready)
         self.assertEqual((data["stage"], data["conclusion"], data["rack"]), ("ready", "ready", 300))
         self.assertTrue(data["from_stock"])
-        self.assertEqual(next(s for s in data["steps"] if s["key"] == "arrival")["title"], "Dicadangkan")
+        self.assertEqual(next(s for s in data["steps"] if s["key"] == "arrival")["title"], "Siap di rak")
 
         short = self._order(self.stock_product, 400)  # only 200 left to reserve
         data = self._journey(short)
@@ -87,9 +90,55 @@ class TestSalesJourney(TransactionCase):
         self.assertEqual((data["stage"], data["invoice"]["state"], data["invoice"]["count"]), ("done", "full", 1))
         self.assertEqual((data["steps"][-1]["key"], data["steps"][-1]["status"]), ("closed", "done"))
 
+    def test_from_stock_not_reserved(self):
+        """Free stock on the rack counts before the delivery is reserved, after earlier deliveries."""
+        location = self.wh.lot_stock_id
+        self.env["stock.quant"]._update_available_quantity(self.stock_product, location, 100)
+        first, second = self._order(self.stock_product, 70), self._order(self.stock_product, 50)
+        (first | second).picking_ids.do_unreserve()
+        second.picking_ids.move_ids.date = first.picking_ids.move_ids.date + timedelta(days=1)
+
+        data = self._journey(first)
+        self.assertEqual((data["stage"], data["conclusion"], data["rack"], data["unreserved"]), ("ready", "ready", 70, 70))
+        self.assertIn("70 yd masih stok bebas di rak", first.journey_html)
+        data = self._journey(second)  # 100 - 70 for the first order
+        self.assertEqual((data["conclusion"], data["rack"], data["short_qty"]), ("short", 30, 20))
+
+        second.picking_ids.action_assign()  # reserved by hand: now it really has its 50
+        self.assertEqual((self._journey(second)["rack"], self._journey(second)["unreserved"]), (50, 0))
+        data = self._journey(first)
+        self.assertEqual((data["rack"], data["short_qty"]), (50, 20))
+
+    def test_from_stock_other_unit(self):
+        """The order is in metres, the stock in yards: everything is shown in metres."""
+        self.env["stock.quant"]._update_available_quantity(self.stock_product, self.wh.lot_stock_id, 109.36)
+        order = self._order(self.stock_product, 1, confirm=False)
+        order.order_line.write({"product_uom": self.env.ref("uom.product_uom_meter").id, "product_uom_qty": 100})
+        order.action_confirm()
+        order.picking_ids.do_unreserve()
+        data = self._journey(order)
+        self.assertAlmostEqual(data["rack"], 100, delta=0.02)
+
+    def test_from_stock_without_stock(self):
+        """No stock and nothing ordered: the line is not at a vendor."""
+        self.assertEqual(self._journey(self._order(self.stock_product, 10))["stage"], "waiting_stock")
+
+    def test_qc_and_sample_stock_is_not_on_rack(self):
+        for name in ("QC0500", "SAM0500"):
+            location = self.env["stock.location"].create({"name": name, "location_id": self.wh.lot_stock_id.id})
+            self.env["stock.quant"]._update_available_quantity(self.stock_product, location, 100)
+        order = self._order(self.stock_product, 10)
+        order.picking_ids.do_unreserve()
+        data = self._journey(order)
+        self.assertEqual((data["rack"], data["conclusion"]), (0, "short"))
+
     def test_overdue(self):
-        order = self._order(self.stock_product, 50, commitment=fields.Datetime.now() - timedelta(days=2))
-        self.assertTrue(self._journey(order)["overdue"])
+        """Late from the day after the Delivery Date, in local time (WIB), also for a user without time zone."""
+        self.env.user.tz = False
+        order = self._order(self.stock_product, 50, commitment=datetime(2026, 12, 29, 17, 0))  # 30 Dec 00:00 WIB
+        for now, late in (("2026-12-29 18:00", False), ("2026-12-30 16:59", False), ("2026-12-30 17:01", True)):
+            with freeze_time(now):
+                self.assertEqual(self._journey(order)["overdue"], late, now)
 
     def test_make_to_order_production_and_qc(self):
         """Bought for the order: production until received, then the received lots in QC with their age."""
@@ -206,6 +255,41 @@ class TestSalesJourney(TransactionCase):
         line._journey_refresh()
         self.assertEqual(line.journey_stage, "done")
         self.assertNotIn(line, self.Line.search(self.Line._journey_cron_domain()))
+
+    def test_done_line_reopens_after_return(self):
+        """The cron picks a finished line up again when the customer returned goods."""
+        self.env["stock.quant"]._update_available_quantity(self.stock_product, self.wh.lot_stock_id, 100)
+        order = self._order(self.stock_product, 100)
+        line = order.order_line
+        self._deliver(order, 100)
+        order._create_invoices().action_post()
+        line._journey_refresh()
+        self.assertEqual(line.journey_stage, "done")
+
+        picking = order.picking_ids
+        wizard = Form(self.env["stock.return.picking"].with_context(
+            active_id=picking.id, active_ids=picking.ids, active_model="stock.picking")).save()
+        wizard.product_return_moves.write({"quantity": 40, "to_refund": True})
+        returned = self.env["stock.picking"].browse(wizard.create_returns()["res_id"])
+        returned.move_ids.write({"quantity": 40, "picked": True})
+        returned._action_done()
+        self.assertIn(line, self.Line.search(self.Line._journey_cron_domain()))
+        line._journey_refresh()
+        self.assertEqual((line.journey_stage, line.journey_qty_remaining), ("partial", 40))
+
+    def test_row_click_opens_journey_tab(self):
+        order = self._order(self.stock_product, 10)
+        action = order.order_line.action_open_journey_order()
+        self.assertEqual((action["res_model"], action["res_id"]), ("sale.order", order.id))
+        arch = etree.fromstring(self.env["sale.order"].get_view(action["views"][0][0], "form")["arch"])
+        self.assertEqual(arch.xpath("//page[@name='journey']/@autofocus"), ["autofocus"])
+        # The normal sales order form keeps opening on the order lines.
+        arch = etree.fromstring(self.env["sale.order"].get_view(self.env.ref("sale.view_order_form").id, "form")["arch"])
+        self.assertFalse(arch.xpath("//page[@name='journey']/@autofocus"))
+        self.assertNotEqual(self.env["sale.order"].get_view(view_type="form")["id"], action["views"][0][0])
+        tree = etree.fromstring(self.Line.get_view(
+            self.env.ref("mst17_sales_journey.sale_order_line_journey_tree").id, "tree")["arch"])
+        self.assertEqual((tree.get("action"), tree.get("type")), ("action_open_journey_order", "object"))
 
     def test_tab_for_sales_user(self):
         """The Journey tab is built for a sales user without purchase or stock rights."""

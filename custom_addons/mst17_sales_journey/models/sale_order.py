@@ -67,6 +67,14 @@ class SaleOrder(models.Model):
                 "value": "%s %s" % (_fmt(data["not_arrived"]), uom),
             })
 
+            if data["unreserved"] > 0:
+                notes.append({
+                    "icon": "fa-info-circle",
+                    "color": "info",
+                    "text": "%s %s masih stok bebas di rak dan belum di-reserve untuk SO ini. Kebutuhan SO yang "
+                            "lebih dulu sudah dikurangi." % (_fmt(data["unreserved"]), uom),
+                })
+
         invoice = data["invoice"]
         if invoice["count"] or (open_line and not data["shared"]):
             facts.append({

@@ -295,8 +295,7 @@ class TestSalesBooking(TransactionCase):
         step = order.order_line._journey_booking_step()
         self.assertEqual((step["key"], step["title"]), ("booking_fg", "Booking barang jadi"))
         self.assertIn(order.reservation_ids.name, step["info"])
-        keys = [s["key"] for s in order.order_line._journey_steps(
-            self.env["purchase.order.line"], 30, 0, 0, order.order_line._journey_invoice())]
+        keys = [s["key"] for s in order.order_line._journey_build(Line._journey_settings())["steps"]]
         self.assertEqual(keys[:3], ["quotation", "booking_fg", "confirm"])
 
         greige = self._booking(5)

@@ -5,7 +5,8 @@
         <field name="model">sale.order.line</field>
         <field name="priority">100</field>
         <field name="arch" type="xml">
-            <tree create="0" edit="0" delete="0" default_group_by="journey_stage" class="o_mst_journey_list"
+            <!-- action: a click on the row opens the sales order on its Journey tab. -->
+            <tree action="action_open_journey_order" type="object" create="0" edit="0" delete="0" default_group_by="journey_stage" class="o_mst_journey_list"
                   decoration-muted="journey_stage in ('done', 'cancel')">
                 <field name="order_id" decoration-bf="1"/>
                 <field name="order_partner_id"/>
@@ -22,7 +23,7 @@
                        decoration-info="journey_stage == 'qc'"
                        decoration-success="journey_stage == 'ready'"
                        decoration-primary="journey_stage == 'partial'"
-                       decoration-warning="journey_stage == 'to_invoice'"/>
+                       decoration-warning="journey_stage in ('to_invoice', 'waiting_stock')"/>
                 <field name="journey_conclusion" widget="badge"
                        decoration-success="journey_conclusion == 'ready' and not journey_qc_warning"
                        decoration-warning="journey_conclusion in ('waiting_qc', 'short') and not journey_qc_warning"
@@ -36,8 +37,6 @@
                 <field name="journey_overdue" column_invisible="1"/>
                 <field name="journey_invoice_state" widget="badge"/>
                 <field name="journey_updated" optional="hide"/>
-                <button name="action_open_journey_order" type="object" icon="fa-external-link"
-                        title="Buka Sales Order"/>
             </tree>
         </field>
     </record>

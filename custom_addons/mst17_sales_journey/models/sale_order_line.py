@@ -10,6 +10,7 @@ from odoo.tools import split_every
 JOURNEY_STAGES = [
     ("quotation", "Quotation / booking"),
     ("production", "Produksi di vendor"),
+    ("waiting_stock", "Menunggu barang"),  # sold from stock, nothing at a vendor
     ("qc", "Datang & QC"),
     ("ready", "Siap kirim di rak"),
     ("partial", "Sebagian dikirim"),
@@ -106,11 +107,19 @@ class SaleOrderLine(models.Model):
 
     @api.model
     def _journey_cron_domain(self):
-        """Only lines whose stored status can still change."""
+        """Only lines whose stored status can still change. A finished line comes back when it is no
+        longer finished: goods returned, invoice credited or order qty raised."""
+        self.flush_model(["journey_stage", "qty_delivered", "product_uom_qty", "qty_invoiced"])
+        self.env.cr.execute("""
+            SELECT id FROM sale_order_line
+             WHERE journey_stage = 'done' AND (qty_delivered < product_uom_qty OR qty_invoiced < qty_delivered)
+        """)
+        reopened_ids = [row[0] for row in self.env.cr.fetchall()]
         return expression.AND([
             [("display_type", "=", False), ("is_downpayment", "=", False)],
             expression.OR([
                 [("journey_stage", "=", False)],
+                [("id", "in", reopened_ids)],
                 [("order_id.state", "=", "sale"), ("journey_stage", "not in", ("done", "cancel"))],
                 [("order_id.state", "in", ("draft", "sent")), ("journey_stage", "!=", "quotation")],
                 [("order_id.state", "=", "cancel"), ("journey_stage", "!=", "cancel")],
@@ -168,6 +177,8 @@ class SaleOrderLine(models.Model):
             "res_model": "sale.order",
             "res_id": self.order_id.id,
             "view_mode": "form",
+            # Same form, opened on the Journey tab (FDD R-05).
+            "views": [(self.env.ref("mst17_sales_journey.view_order_form_open_journey").id, "form")],
             "target": "current",
         }
 
@@ -183,12 +194,17 @@ class SaleOrderLine(models.Model):
         qc_locations = Location.search([("name", "=", qc_name), ("usage", "=", "internal")])
         if qc_locations:
             qc_locations = Location.search([("id", "child_of", qc_locations.ids)])
+        excluded = params.get_param("mst17_sales_journey.excluded_location_names", "SAM0500")
+        excluded = Location.search([("name", "in", [name.strip() for name in excluded.split(",")])])
+        # The cron user may have no time zone; the dates must still be the local ones.
+        tz = self.env.context.get("tz") or self.env.user.tz or "Asia/Jakarta"
         return {
             "qc_location_name": qc_name,
             "qc_location_ids": qc_locations.ids,
+            "not_rack_location_ids": (qc_locations | excluded).ids,
             "qc_warning_days": int(params.get_param("mst17_sales_journey.qc_warning_days", 14)),
-            "today": fields.Date.context_today(self),
-            "now": fields.Datetime.now(),
+            "tz": tz,
+            "today": fields.Date.context_today(self.with_context(tz=tz)),
         }
 
     def _journey_build(self, settings):
@@ -211,8 +227,10 @@ class SaleOrderLine(models.Model):
             shared_orders |= subcon_lines.subcon_id.sale_ids - order
             purchase_lines |= line._journey_subcon_purchase_lines(subcon_lines)
         from_stock = confirmed and not purchase_lines and not subcon_lines
-        rack, qc_batches = (0.0, [])
-        if confirmed and remaining > 0:
+        rack, qc_batches, unreserved = 0.0, [], 0.0
+        if from_stock and remaining > 0:
+            rack, unreserved = line._journey_rack_from_stock(settings)
+        elif confirmed and remaining > 0:
             rack, qc_batches = line._journey_stock(purchase_lines, settings)
 
         qc_total = sum(batch["qty"] for batch in qc_batches)
@@ -221,7 +239,8 @@ class SaleOrderLine(models.Model):
         invoice = line._journey_invoice()
         overdue = bool(
             confirmed and remaining > 0
-            and order.commitment_date and order.commitment_date < settings["now"]
+            and order.commitment_date
+            and fields.Date.context_today(line.with_context(tz=settings["tz"]), order.commitment_date) < settings["today"]
         )
         shared = bool(shared_orders)
         conclusion, short_qty = line._journey_conclusion(confirmed and remaining > 0 and not shared,
@@ -234,6 +253,7 @@ class SaleOrderLine(models.Model):
             "delivered": delivered,
             "remaining": remaining,
             "rack": rack,
+            "unreserved": unreserved,
             "qc_total": qc_total,
             "qc_batches": qc_batches,
             "qc_age": qc_age,
@@ -246,7 +266,7 @@ class SaleOrderLine(models.Model):
             "from_stock": from_stock,
             "overdue": overdue,
             "order_state": order.state,
-            "stage": line._journey_stage(remaining, rack, qc_total),
+            "stage": line._journey_stage(remaining, rack, qc_total, from_stock),
             "conclusion": conclusion,
             "short_qty": short_qty,
             "steps": line._journey_steps(purchase_lines, subcon_lines, from_stock,
@@ -297,20 +317,45 @@ class SaleOrderLine(models.Model):
         dest_moves |= self.env["stock.move"].browse(purchase_lines.move_ids._rollup_move_dests())
         return dest_moves.sale_line_id.order_id - self.order_id
 
+    def _journey_rack_from_stock(self, settings):
+        """Sold from stock: return (qty on rack for this line, part of it that is not reserved yet) in
+        the line unit. Deliveries are often reserved by hand and late, so free stock counts too, after
+        what earlier deliveries of the same product still need (first in, first out)."""
+        uom = self.product_id.uom_id
+        pending = self.move_ids.filtered(
+            lambda m: m.state in ("confirmed", "partially_available", "assigned")
+            and m.location_dest_id.usage == "customer"
+        ).sorted(lambda m: (m.date, m.id))
+        reserved = sum(m.product_uom._compute_quantity(m.quantity, uom) for m in pending)
+        missing = sum(m._journey_missing_qty() for m in pending)
+        unreserved = 0.0
+        if missing > 0:
+            first = pending.filtered(lambda m: m._journey_missing_qty() > 0)[0]
+            quantity, held = self.env["stock.quant"]._read_group([
+                ("product_id", "=", self.product_id.id),
+                ("location_id", "child_of", first.location_id.id),
+                ("location_id", "not in", settings["not_rack_location_ids"]),
+            ], aggregates=["quantity:sum", "reserved_quantity:sum"])[0]
+            free = (quantity or 0.0) - (held or 0.0)
+            if free > 0:
+                earlier = self.env["stock.move"].search([
+                    ("product_id", "=", self.product_id.id),
+                    ("state", "in", ("confirmed", "partially_available")),
+                    ("location_id", "child_of", first.location_id.id),
+                    ("location_dest_id.usage", "=", "customer"),
+                    ("id", "not in", pending.ids),
+                    "|", ("date", "<", first.date), "&", ("date", "=", first.date), ("id", "<", first.id),
+                ])
+                free -= sum(m._journey_missing_qty() for m in earlier)
+            unreserved = max(min(missing, free), 0.0)
+        return (uom._compute_quantity(reserved + unreserved, self.product_uom),
+                uom._compute_quantity(unreserved, self.product_uom))
+
     def _journey_stock(self, purchase_lines, settings):
-        """Return (qty on rack, list of QC batches) in the line unit.
-        With a linked purchase, follow the lots it received. Without one
-        (sold from stock), use what is reserved on the pending delivery.
+        """Bought or subcontracted for this order: follow the received lots.
+        Return (qty on rack, list of QC batches) in the line unit.
         Quantities are summed in the database: a purchase can hold thousands of lots."""
         uom = self.product_id.uom_id
-
-        if not purchase_lines:
-            pending = self.move_ids.filtered(
-                lambda m: m.state in ("assigned", "partially_available")
-                and m.location_dest_id.usage == "customer"
-            )
-            return uom._compute_quantity(sum(pending.mapped("quantity")), self.product_uom), []
-
         received = purchase_lines.move_ids.filtered(lambda m: m.state == "done")
         # Arrival date of a lot = when its receipt was first validated.
         arrival_by_lot = {
@@ -379,7 +424,7 @@ class SaleOrderLine(models.Model):
             "currency": self.currency_id.name,
         }
 
-    def _journey_stage(self, remaining, rack, qc_total):
+    def _journey_stage(self, remaining, rack, qc_total, from_stock=False):
         state = self.order_id.state
         if state == "cancel":
             return "cancel"
@@ -393,7 +438,7 @@ class SaleOrderLine(models.Model):
             return "partial"
         if rack > 0:
             return "ready"
-        return "production"
+        return "waiting_stock" if from_stock else "production"
 
     # ------------------------------------------------------------------
     # Steps for the Journey tab
@@ -483,8 +528,8 @@ class SaleOrderLine(models.Model):
             self._journey_production_step(purchase_lines, subcon_lines),
             {
                 "key": "arrival",
-                # Sold from stock: nothing is received for this line, it only waits for a reservation.
-                "title": "Dicadangkan" if from_stock else "Datang & QC",
+                # Sold from stock: nothing is received for this line.
+                "title": "Siap di rak" if from_stock else "Datang & QC",
                 "done": confirmed and arrived >= qty and qc_total <= 0,
                 "info": "%s / %s" % (_fmt(arrived), _fmt(qty)),
             },

@@ -57,4 +57,18 @@
             </page>
         </field>
     </record>
+
+    <!-- The same form with the Journey tab in front, for a click in the Order Journey list. -->
+    <record id="view_order_form_open_journey" model="ir.ui.view">
+        <field name="name">sale.order.form.open.journey</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="mode">primary</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <page name="journey" position="attributes">
+                <attribute name="autofocus">autofocus</attribute>
+            </page>
+        </field>
+    </record>
 </odoo>
