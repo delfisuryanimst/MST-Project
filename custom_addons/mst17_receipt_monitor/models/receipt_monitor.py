@@ -78,11 +78,11 @@ class ReceiptMonitorLine(models.TransientModel):
 
     # ------------------------------------------------------------ the rules
     @api.model
-    def _get_pickings(self, start, end, steps=False):
+    def _get_pickings(self, start, end, type_ids=False):
         """WH/IN that can be in one of the four groups of the day (Receipts of the chosen scope, not draft
         or cancel)."""
         return self.env["stock.picking"].search([
-            ("picking_type_id", "in", self._get_scope_types(steps).ids),
+            ("picking_type_id", "in", self._get_scope_types(type_ids).ids),
             ("state", "not in", ("draft", "cancel")),
             ("scheduled_date", "<", end),
             "|", ("state", "!=", "done"),
@@ -125,9 +125,9 @@ class ReceiptMonitorLine(models.TransientModel):
         return units
 
     @api.model
-    def _get_rows(self, date_str=False, steps=False):
+    def _get_rows(self, date_str=False, type_ids=False):
         day, start, end = self._get_day(date_str)
-        pickings = self._get_pickings(start, end, steps)
+        pickings = self._get_pickings(start, end, type_ids)
         units = self._get_units(pickings)
         rows = []
         for picking in pickings:
@@ -156,34 +156,27 @@ class ReceiptMonitorLine(models.TransientModel):
 
     # ------------------------------------------------------- for the screen
     @api.model
-    def _get_step_kind(self, picking_type):
-        """The number of steps of the warehouse of a Receipts type, as text: '1', '2' or '3'
-        (the reception_steps of the warehouse: one_step, two_steps, three_steps)."""
-        steps = {"one_step": "1", "two_steps": "2", "three_steps": "3"}
-        return steps.get(picking_type.warehouse_id.reception_steps, "2")
+    def _get_scope_types(self, type_ids=False):
+        """The operation types with "Tampil di Monitor Penerimaan". type_ids = the ones chosen on the screen
+        (empty = all; ids that are not in the setting are ignored)."""
+        types = self.env["stock.picking.type"].search([
+            ("code", "=", "incoming"), ("show_in_receipt_monitor", "=", True)])
+        return types.filtered(lambda t: t.id in (type_ids or [])) or types
 
     @api.model
-    def _get_scope_types(self, steps=False):
-        """The Receipts types in the scope. steps = the kinds chosen on the screen ('1', '2', '3'); empty = all."""
-        types = self.env["stock.picking.type"].search([("code", "=", "incoming")])
-        if steps:
-            types = types.filtered(lambda t: self._get_step_kind(t) in steps)
-        return types
+    def _get_scope_options(self, type_ids=False):
+        """The operation types for the Cakupan of the screen, with the chosen ones marked. The warehouse is
+        in the name only when there is more than one."""
+        types = self._get_scope_types()
+        chosen = self._get_scope_types(type_ids)
+        label = "display_name" if len(types.warehouse_id) > 1 else "name"
+        return [{"key": t.id, "label": t[label], "selected": t in chosen} for t in types]
 
     @api.model
-    def _get_scope_options(self, steps=False):
-        """The kinds of Receipts that exist, for the Cakupan of the screen, with the chosen ones marked:
-        'Receipts (3 langkah)', 'Receipts (2 langkah)', 'Receipts (1 langkah)'."""
-        kinds = sorted({self._get_step_kind(t) for t in self._get_scope_types()}, reverse=True)
-        chosen = [k for k in kinds if not steps or k in steps] or kinds
-        return [{"key": k, "label": "Receipts (%s langkah)" % k, "selected": k in chosen} for k in kinds]
-
-    @api.model
-    def get_monitor_data(self, date_str=False, steps=False):
+    def get_monitor_data(self, date_str=False, type_ids=False):
         """Summary for the Monitor Penerimaan screen: the four groups and the age of the late ones."""
-        options = self._get_scope_options(steps)
-        steps = [o["key"] for o in options if o["selected"]]
-        day, rows = self._get_rows(date_str, steps)
+        options = self._get_scope_options(type_ids)
+        day, rows = self._get_rows(date_str, type_ids)
         groups = {key: {"key": key, "label": label, "doc": 0, "yds": 0.0, "kg": 0.0, "roll": 0}
                   for key, label in GROUPS}
         ages = {key: {"key": key, "label": label, "doc": 0, "yds": 0.0} for key, label in AGES if key != "today"}
@@ -219,9 +212,9 @@ class ReceiptMonitorLine(models.TransientModel):
         return rows
 
     @api.model
-    def get_group_rows(self, date_str, group=False, age=False, steps=False):
+    def get_group_rows(self, date_str, group=False, age=False, type_ids=False):
         """WH/IN of the day for the list under the summary, oldest first. An empty group means all groups."""
-        _day, rows = self._get_rows(date_str, steps)
+        _day, rows = self._get_rows(date_str, type_ids)
         return self._serialize_rows(self._filter_rows(rows, group, age))
 
     @api.model
@@ -256,9 +249,9 @@ class ReceiptMonitorLine(models.TransientModel):
         return result
 
     @api.model
-    def action_open_group(self, date_str, group=False, age=False, group_by="partner", search=False, steps=False):
+    def action_open_group(self, date_str, group=False, age=False, group_by="partner", search=False, type_ids=False):
         """The list of WH/IN with the filters of the screen, in a list view (group by and Export)."""
-        day, rows = self._get_rows(date_str, steps)
+        day, rows = self._get_rows(date_str, type_ids)
         rows = self._filter_rows(rows, group, age, search)
         lines = self.create(rows)
         label = dict(GROUPS)[group] if group else "Semua penerimaan"

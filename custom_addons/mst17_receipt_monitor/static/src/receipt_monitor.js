@@ -26,8 +26,8 @@ export class ReceiptMonitor extends Component {
         this.groupByOptions = GROUP_BY;
         this.state = useState({
             date: false,
-            // Cakupan: the kinds of Receipts counted ("2" = 2 langkah, "1" = 1 langkah). False = all.
-            steps: false,
+            // Cakupan: the ids of the operation types counted. False = all.
+            typeIds: false,
             scopeOpen: false,
             data: null,
             loading: false,
@@ -49,11 +49,11 @@ export class ReceiptMonitor extends Component {
         try {
             this.state.data = await this.orm.call(MODEL, "get_monitor_data", [
                 this.state.date || false,
-                this.state.steps,
+                this.state.typeIds,
             ]);
             this.state.date = this.state.data.date;
-            // The Cakupan the server used (all the kinds the first time).
-            this.state.steps = this.state.data.scope_options.filter((o) => o.selected).map((o) => o.key);
+            // The Cakupan the server used (all the types the first time).
+            this.state.typeIds = this.state.data.scope_options.filter((o) => o.selected).map((o) => o.key);
             // All the WH/IN of the day come with the summary (one call); the Filter, the search and the
             // Group by work on them here.
             this.state.rows = this.state.data.rows;
@@ -68,19 +68,19 @@ export class ReceiptMonitor extends Component {
         this.load();
     }
 
-    // ---- Cakupan: choose the kinds of Receipts that are counted (at least one stays chosen)
+    // ---- Cakupan: choose the operation types that are counted (at least one stays chosen)
     toggleScopeMenu() {
         this.state.scopeOpen = !this.state.scopeOpen;
     }
 
     toggleScope(key) {
-        const steps = this.state.steps.includes(key)
-            ? this.state.steps.filter((k) => k !== key)
-            : [...this.state.steps, key];
-        if (!steps.length) {
+        const typeIds = this.state.typeIds.includes(key)
+            ? this.state.typeIds.filter((k) => k !== key)
+            : [...this.state.typeIds, key];
+        if (!typeIds.length) {
             return;
         }
-        this.state.steps = steps;
+        this.state.typeIds = typeIds;
         this.load();
     }
 
@@ -214,7 +214,7 @@ export class ReceiptMonitor extends Component {
             age,
             this.state.groupBy,
             this.state.search,
-            this.state.steps,
+            this.state.typeIds,
         ]);
         this.action.doAction(action);
     }

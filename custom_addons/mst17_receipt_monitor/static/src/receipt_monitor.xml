@@ -12,7 +12,7 @@
                         <label class="form-label small text-muted mb-1">Tanggal</label>
                         <input type="date" class="form-control" t-att-value="state.date" t-on-change="onDateChange"/>
                     </div>
-                    <div t-if="state.data" class="o_rm_scope_wrap">
+                    <div t-if="state.data and state.data.scope_options.length" class="o_rm_scope_wrap">
                         <label class="form-label small text-muted mb-1">Cakupan</label>
                         <div class="o_rm_scope o_rm_click" t-on-click="toggleScopeMenu">
                             <span t-esc="scopeLabel"/>
@@ -36,6 +36,10 @@
                     <div class="text-muted small pb-2" t-if="state.data">Diperbarui <t t-esc="state.data.updated"/> WIB</div>
                     <button class="btn btn-secondary" t-on-click="() => this.load()" t-att-disabled="state.loading">Muat ulang</button>
                 </div>
+            </div>
+
+            <div t-if="state.data and !state.data.scope_options.length" class="alert alert-warning">
+                Belum ada jenis penerimaan yang dipantau. Centang "Tampil di Monitor Penerimaan" di Inventory &gt; Configuration &gt; Operations Types.
             </div>
 
             <div t-if="state.data" class="o_rm_grid">
