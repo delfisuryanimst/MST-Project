@@ -125,6 +125,73 @@ class TestSalesJourney(TransactionCase):
         self.assertEqual(data["shared_orders"], [other.name])
         self.assertEqual(data["conclusion"], False)
 
+    # ------------------------------------------------------- subcontracting
+    def _subcon(self, orders, product, stage="Dyeing", qty=100):
+        if "subcontracting.line" not in self.env:
+            self.skipTest("subcontracting is not installed")
+        state = self.env["subcontracting.state"].create({"name": stage}) if stage else False
+        subcon = self.env["subcontracting"].create({
+            "vendor_id": self.vendor.id, "sale_ids": [Command.set(orders.ids)],
+            "subcon_line_ids": [Command.create({
+                "product_id": product.id, "quantity": qty, "expected_arrival_date": "2030-11-18",
+                "vendor_state": state and state.id})]})
+        subcon.state = "process"
+        return subcon
+
+    def _step(self, data, key="process"):
+        return next(s for s in data["steps"] if s["key"] == key)
+
+    def test_subcon_stage(self):
+        """Stage and planned date at the vendor, without vendor name or document number."""
+        order = self._order(self.stock_product, 100, user=self.sales)
+        subcon = self._subcon(order, self.stock_product)
+        data = self._journey(order)
+        self.assertEqual(self._step(data)["info"], "Dyeing · Rencana datang 18 Nov")
+        self.assertEqual((self._step(data)["status"], data["stage"]), ("current", "production"))
+        self.assertFalse(data["from_stock"])
+        html = order.with_user(self.sales).journey_html
+        self.assertIn("Dyeing", html)
+        self.assertNotIn(self.vendor.name, html)
+        self.assertNotIn(subcon.name, html)
+
+        subcon.subcon_line_ids.vendor_state = False
+        self.assertIn("Belum ada status", self._step(self._journey(order))["info"])
+        for stage in ("clsoe", "Selesai"):
+            subcon.subcon_line_ids.vendor_state = self.env["subcontracting.state"].create({"name": stage})
+            self.assertEqual(self._step(self._journey(order))["info"], "Selesai")
+        subcon.state = "cancel"
+        self.assertTrue(self._journey(order)["from_stock"])
+
+    def test_subcon_other_product(self):
+        order = self._order(self.stock_product, 100)
+        self._subcon(order, self.mto_product)
+        self.assertEqual(self._step(self._journey(order))["info"], "Tidak perlu")
+
+    def test_subcon_shared(self):
+        order, other = self._order(self.stock_product, 100), self._order(self.stock_product, 50)
+        self._subcon(order | other, self.stock_product)
+        data = self._journey(order)
+        self.assertEqual((data["shared_orders"], data["conclusion"]), ([other.name], False))
+
+    def test_subcon_received(self):
+        """Part received: the rolls are followed, and the vendor status still keeps production open."""
+        product = self._product("Journey Subcon", tracking="lot")
+        fee = self._product("Journey Fee")
+        order = self._order(product, 100)
+        subcon = self._subcon(order, product)
+        purchase = self.env["purchase.order"].create({"partner_id": self.vendor.id, "order_line": [
+            Command.create({"product_id": p.id, "product_qty": 60, "price_unit": 1,
+                            "subcontracting_line_id": subcon.subcon_line_ids.id}) for p in (product, fee)]})
+        purchase.button_confirm()
+        move = purchase.picking_ids.move_ids.filtered(lambda m: m.product_id == product)
+        move.move_line_ids.write({"lot_name": "J-SUB-1", "quantity": 60})
+        purchase.picking_ids.move_ids.picked = True
+        purchase.picking_ids._action_done()
+        data = self._journey(order)
+        self.assertEqual((data["rack"], data["conclusion"], data["short_qty"]), (60, "short", 40))
+        self.assertTrue(self._step(data)["info"].startswith("Dyeing"))
+        self.assertEqual(self._step(data, "arrival")["info"], "60 / 100")
+
     # ------------------------------------------------------- stored status
     def test_refresh_and_cron_domain(self):
         self.env["stock.quant"]._update_available_quantity(self.stock_product, self.wh.lot_stock_id, 100)

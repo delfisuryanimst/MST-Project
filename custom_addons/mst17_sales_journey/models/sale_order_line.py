@@ -205,7 +205,12 @@ class SaleOrderLine(models.Model):
         # Quotations and cancelled orders have no purchase to follow, and a fully
         # delivered line does not need stock numbers: skip those lookups.
         purchase_lines = line._journey_purchase_lines() if confirmed else line.env["purchase.order.line"]
+        subcon_lines = line._journey_subcon_lines() if confirmed else None
         shared_orders = line._journey_shared_orders(purchase_lines)
+        if subcon_lines:
+            shared_orders |= subcon_lines.subcon_id.sale_ids - order
+            purchase_lines |= line._journey_subcon_purchase_lines(subcon_lines)
+        from_stock = confirmed and not purchase_lines and not subcon_lines
         rack, qc_batches = (0.0, [])
         if confirmed and remaining > 0:
             rack, qc_batches = line._journey_stock(purchase_lines, settings)
@@ -238,13 +243,14 @@ class SaleOrderLine(models.Model):
             "invoice": invoice,
             "shared": shared,
             "shared_orders": shared_orders.mapped("name"),
-            "from_stock": confirmed and not purchase_lines,
+            "from_stock": from_stock,
             "overdue": overdue,
             "order_state": order.state,
             "stage": line._journey_stage(remaining, rack, qc_total),
             "conclusion": conclusion,
             "short_qty": short_qty,
-            "steps": line._journey_steps(purchase_lines, remaining, rack, qc_total, invoice),
+            "steps": line._journey_steps(purchase_lines, subcon_lines, from_stock,
+                                         remaining, rack, qc_total, invoice),
         }
 
     def _journey_conclusion(self, applies, remaining, rack, qc_total):
@@ -264,6 +270,24 @@ class SaleOrderLine(models.Model):
         chain = self.env["stock.move"].browse(self.move_ids._rollup_move_origs())
         purchase_lines = chain.created_purchase_line_ids | chain.purchase_line_id
         return purchase_lines.filtered(lambda p: p.state != "cancel")
+
+    def _journey_subcon_lines(self):
+        """Subcontracting lines of this product on documents linked to the order (when installed)."""
+        if "subcontracting.line" not in self.env:
+            return None
+        return self.env["subcontracting.line"].search([
+            ("subcon_id.sale_ids", "in", self.order_id.ids),
+            ("product_id", "=", self.product_id.id),
+            ("subcon_id.state", "!=", "cancel"),
+        ])
+
+    def _journey_subcon_purchase_lines(self, subcon_lines):
+        """Purchase lines that receive the subcontracted product (the fee lines have another product)."""
+        return self.env["purchase.order.line"].search([
+            ("subcontracting_line_id", "in", subcon_lines.ids),
+            ("product_id", "=", self.product_id.id),
+            ("state", "!=", "cancel"),
+        ])
 
     def _journey_shared_orders(self, purchase_lines):
         """Other sales orders supplied by the same purchase lines."""
@@ -407,32 +431,38 @@ class SaleOrderLine(models.Model):
             "info": "%s · %s %s · habis %s" % (booking.name, _fmt(qty), unit.name, _day(booking.expiry_date)),
         }
 
-    def _journey_production_step(self, purchase_lines):
-        """Production / purchase. Subcontracting stages (e.g. Dyeing) can be
-        added here once the subkon model is available."""
+    def _journey_production_step(self, purchase_lines, subcon_lines):
+        """Production / purchase. Shows the stage at the vendor, never the vendor or document number."""
         title = "Produksi / Pengadaan"
         if self.order_id.state != "sale":
             # Before confirmation there is no delivery or purchase yet, so we cannot tell.
             return {"key": "process", "title": title, "done": False, "info": ""}
-        if not purchase_lines:
+        if not purchase_lines and not subcon_lines:
             return {"key": "process", "title": title, "done": True, "skipped": True, "info": "Tidak perlu"}
+        stages, dates = [], []
+        if subcon_lines:
+            open_subcon = subcon_lines.filtered(lambda s: not _subcon_closed(s))
+            stages = list(dict.fromkeys(s.vendor_state.name or "Belum ada status" for s in open_subcon))
+            dates = [s.expected_arrival_date for s in open_subcon if s.expected_arrival_date]
+            # The vendor status decides for these, not the quantity on their purchase lines.
+            purchase_lines = purchase_lines.filtered(lambda p: not p.subcontracting_line_id)
         open_lines = purchase_lines.filtered(lambda p: p.qty_received < p.product_qty)
-        if not open_lines:
+        if not open_lines and not stages:
             return {"key": "process", "title": title, "done": True, "info": "Selesai"}
+        dates += [fields.Date.to_date(p.date_planned) for p in open_lines if p.date_planned]
+        planned = "Rencana datang %s" % _day(min(dates)) if dates else ""
         return {
             "key": "process",
             "title": title,
             "done": False,
-            "info": "Rencana datang %s" % _day(min(open_lines.mapped("date_planned"))),
+            "info": " · ".join(filter(None, [", ".join(stages), planned])),
         }
 
-    def _journey_steps(self, purchase_lines, remaining, rack, qc_total, invoice):
+    def _journey_steps(self, purchase_lines, subcon_lines, from_stock, remaining, rack, qc_total, invoice):
         order = self.order_id
         qty = self.product_uom_qty
         confirmed = order.state == "sale"
         arrived = min(self.qty_delivered + rack + qc_total, qty)
-        # Sold from stock: nothing is received for this line, it only waits for a reservation.
-        from_stock = confirmed and not purchase_lines
 
         steps = [{
             "key": "quotation",
@@ -450,9 +480,10 @@ class SaleOrderLine(models.Model):
                 "done": confirmed,
                 "info": _day(order.date_order) if confirmed else "",
             },
-            self._journey_production_step(purchase_lines),
+            self._journey_production_step(purchase_lines, subcon_lines),
             {
                 "key": "arrival",
+                # Sold from stock: nothing is received for this line, it only waits for a reservation.
                 "title": "Dicadangkan" if from_stock else "Datang & QC",
                 "done": confirmed and arrived >= qty and qc_total <= 0,
                 "info": "%s / %s" % (_fmt(arrived), _fmt(qty)),
@@ -489,6 +520,16 @@ class SaleOrderLine(models.Model):
             else:
                 step["status"] = "todo"
         return steps
+
+
+def _subcon_closed(line):
+    """The vendor status decides. Without a status: closed document or all received.
+    Live has typed variants of Closed (close, cloe, clsoe), all starting with "cl"; staging uses Selesai."""
+    if line.subcon_id.state == "closed":
+        return True
+    if line.vendor_state:
+        return (line.vendor_state.name or "").strip().lower().startswith(("cl", "selesai"))
+    return line.quantity_produced >= line.quantity > 0
 
 
 def _fmt(number):
