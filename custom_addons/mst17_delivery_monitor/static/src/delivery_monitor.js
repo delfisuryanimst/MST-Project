@@ -66,6 +66,12 @@ export class DeliveryMonitor extends Component {
         this.action.doAction(await this.orm.call(MODEL, "action_open_list", [date, period, scope, category, panel, key]));
     }
 
+    // WH/OUT and WH/RES of the period without Dispatch, in the normal list of transfers.
+    async openUndispatched() {
+        const { date, period } = this.state;
+        this.action.doAction(await this.orm.call(MODEL, "action_open_undispatched", [date, period]));
+    }
+
     get title() {
         return `Dokumen Kiriman ${TITLES[this.state.period]} · ${this.state.data.count}`;
     }

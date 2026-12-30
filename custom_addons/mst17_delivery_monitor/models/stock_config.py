@@ -7,8 +7,8 @@ class StockPickingType(models.Model):
     delivery_monitor_kind = fields.Selection(
         [("customer", "Customer (WH/OUT)"), ("subcon", "Subcon (WH/RES)"), ("agent", "Agen MTX (WH/MTX)")],
         string="Monitor Pengiriman",
-        help="Dokumen jenis ini masuk Monitor Pengiriman. Customer dan Subcon hanya yang berbintang "
-             "(picking ticket dirilis PPIC); Agen MTX semuanya.")
+        help="Dokumen jenis ini masuk Monitor Pengiriman. Customer dan Subcon hanya yang sudah "
+             "Dispatched atau Done; Agen MTX semuanya.")
 
 
 class ProductCategory(models.Model):

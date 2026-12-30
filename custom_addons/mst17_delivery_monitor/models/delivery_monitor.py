@@ -68,16 +68,14 @@ class DeliveryMonitorLine(models.TransientModel):
 
     # ------------------------------------------------------------ the rules
     @api.model
-    def _get_pickings(self, period, start, end):
+    def _get_domain(self, period, start, end):
         """Hari ini: scheduled that day (plus the late ones done that day). Tertunda: scheduled before, not done.
-        H+n: scheduled n days later, not done. WH/OUT and WH/RES only with a star unless done; WH/MTX all."""
+        H+n: scheduled n days later, not done."""
         types = self.env["stock.picking.type"].sudo().search([("delivery_monitor_kind", "!=", False)])
         domain = [
             ("picking_type_id", "in", types.ids),
             ("state", "not in", ("draft", "cancel")),
             ("company_id", "in", self.env.companies.ids),
-            "|", "|", ("picking_type_id.delivery_monitor_kind", "=", "agent"),
-            ("priority", "=", "1"), ("state", "=", "done"),
         ]
         if period == "today":
             domain += [("scheduled_date", "<", end), "|", ("scheduled_date", ">=", start), ("date_done", ">=", start)]
@@ -87,7 +85,24 @@ class DeliveryMonitorLine(models.TransientModel):
             shift = timedelta(days=int(period[1]))
             domain += [("scheduled_date", ">=", start + shift), ("scheduled_date", "<", end + shift),
                        ("state", "!=", "done")]
+        return domain
+
+    @api.model
+    def _get_pickings(self, period, start, end):
+        """WH/OUT and WH/RES only when Dispatched, unless done; WH/MTX all (it has no Dispatch)."""
+        domain = self._get_domain(period, start, end) + [
+            "|", "|", ("picking_type_id.delivery_monitor_kind", "=", "agent"),
+            ("x_status_kirim", "=", "perintah"), ("state", "=", "done"),
+        ]
         return self.env["stock.picking"].sudo().search(domain, order="scheduled_date, id")
+
+    @api.model
+    def _undispatched_domain(self, period, start, end):
+        """Open WH/OUT and WH/RES of the period that are not Dispatched: not in the summary, only counted."""
+        return self._get_domain(period, start, end) + [
+            ("picking_type_id.delivery_monitor_kind", "!=", "agent"),
+            ("x_status_kirim", "!=", "perintah"), ("state", "!=", "done"),
+        ]
 
     @api.model
     def _status(self, picking, note):
@@ -331,10 +346,12 @@ class DeliveryMonitorLine(models.TransientModel):
                 places[place]["roll"] += rolls
         late_done = [r for r in rows if r["late_done"]]
         receipt = self.env["mst.receipt.monitor.line"]
+        undispatched = self._undispatched_domain(period, *receipt._get_day(date_str)[1:])
         return {
             "date": fields.Date.to_string(day),
             "updated": datetime.now(receipt._get_tz()).strftime("%H:%M"),
             "count": len(main),
+            "undispatched": self.env["stock.picking"].sudo().search_count(undispatched),
             "statuses": statuses,
             "total": {k: sum(s[k] for s in statuses) for k in ("doc", "yds", "kg", "roll")},
             "issues": issues,
@@ -394,6 +411,18 @@ class DeliveryMonitorLine(models.TransientModel):
             "search_view_id": self.env.ref("mst17_delivery_monitor.delivery_monitor_line_view_search").id,
             "domain": [("id", "in", lines.ids)],
             "context": {"search_default_group_%s" % group_by: 1} if group_by else {},
+        }
+
+    @api.model
+    def action_open_undispatched(self, date_str, period):
+        """The transfers behind "Belum di-dispatch", in the normal list where they can be dispatched."""
+        _day, start, end = self.env["mst.receipt.monitor.line"]._get_day(date_str)
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Belum di-dispatch"),
+            "res_model": "stock.picking",
+            "views": [(False, "list"), (False, "form")],
+            "domain": self._undispatched_domain(period, start, end),
         }
 
     def action_open_picking(self):

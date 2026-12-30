@@ -39,7 +39,7 @@
                 <div class="o_dm_grid o_dm_g2">
                     <div class="o_dm_panel">
                         <h3 t-esc="title"/>
-                        <div class="o_dm_sub">Kiriman prioritas (bintang) + seluruh pengiriman ke Agen MTX, sesuai jadwal · <t t-esc="scopeLabel"/></div>
+                        <div class="o_dm_sub">Kiriman yang sudah Dispatched + seluruh pengiriman ke Agen MTX, sesuai jadwal · <t t-esc="scopeLabel"/></div>
                         <table class="table table-sm mb-0">
                             <thead><tr><th>Status</th><th class="text-end">Dok</th><th class="text-end">yds</th><th class="text-end">kg</th><th class="text-end">roll</th></tr></thead>
                             <tbody>
@@ -61,6 +61,10 @@
                                 </tr>
                             </tbody>
                         </table>
+                        <div t-if="data.undispatched" class="o_dm_note o_dm_click mt-2" t-on-click="() => this.openUndispatched()">
+                            <span class="o_dm_pill o_dm_warn"><t t-esc="fmt(data.undispatched)"/> dokumen belum di-dispatch</span>
+                            WH/OUT dan WH/RES di periode ini, semua kategori. Tidak dihitung di atas.
+                        </div>
                     </div>
 
                     <div class="o_dm_panel">

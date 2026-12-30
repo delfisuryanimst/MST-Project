@@ -55,17 +55,19 @@ class TestDeliveryMonitor(TransactionCase):
         self.env["stock.quant"]._update_available_quantity(product, location, qty, lot_id=lot)
         return lot
 
-    def _picking(self, product, qty, hours=3, star=True, note=False, ptype=None, assign=False, done_hours=False):
+    def _picking(self, product, qty, hours=3, dispatched=True, note=False, ptype=None, assign=False, done_hours=False):
         ptype = ptype or self.out_type
         dest = ptype.default_location_dest_id if ptype == self.mtx_type else self.customers
         picking = self.env["stock.picking"].create({
             "picking_type_id": ptype.id, "location_id": self.stock.id, "location_dest_id": dest.id,
-            "partner_id": self.partner.id, "priority": "1" if star else "0", "note": note,
+            "partner_id": self.partner.id, "note": note,
             "move_ids": [(0, 0, {"name": product.name, "product_id": product.id, "product_uom_qty": qty,
                                  "product_uom": product.uom_id.id, "location_id": self.stock.id,
                                  "location_dest_id": dest.id})],
         })
         picking.action_confirm()
+        if dispatched:
+            picking.x_status_kirim = "perintah"
         picking.scheduled_date = self.start + timedelta(hours=hours)
         if assign or done_hours is not False:
             picking.action_assign()
@@ -82,18 +84,18 @@ class TestDeliveryMonitor(TransactionCase):
     def _by_key(items):
         return {item["key"]: item for item in items}
 
-    def test_status_star_and_sample(self):
-        """T-01, T-04, T-05: stars, Qty Real Ready, Done without star, sample split from Operasional."""
+    def test_status_dispatch_and_sample(self):
+        """T-01, T-04, T-05: Dispatched, Qty Real Ready, Done without Dispatch, sample split from Operasional."""
         p = self._product("Fabric")
         self._quant(p, self.l0100, 5000, "R1")
         self._picking(p, 500)                                             # waiting
         self._picking(p, 400, assign=True)                                # ready
         self._picking(p, 300, assign=True, note="<p><b>QTY REAL | </b></p>")  # qty real ready
-        self._picking(p, 200, done_hours=5)                               # done today
-        self._picking(p, 100, star=False)                                 # no star: not listed
+        self._picking(p, 200, dispatched=False, done_hours=5)                               # done today
+        self._picking(p, 100, dispatched=False)                                 # not dispatched: not listed
         self._picking(p, 50, note="<p>INV - SAMPLE</p>")                  # sample
         self._picking(p, 40, note="<p>KIRIM | ada titip sample milan</p>")  # not a sample
-        self._picking(p, 60, star=False, ptype=self.mtx_type)             # WH/MTX: all
+        self._picking(p, 60, dispatched=False, ptype=self.mtx_type)             # WH/MTX: all
         statuses = self._by_key(self._data()["statuses"])
         self.assertEqual(statuses["waiting"]["doc"], 3)
         self.assertEqual(statuses["ready"]["doc"], 1)
@@ -106,6 +108,39 @@ class TestDeliveryMonitor(TransactionCase):
         self.assertEqual(sample["count"], 1)
         self.assertEqual(sample["kinds"][0]["key"], "sample")
         self.assertEqual(self._data(scope="all")["count"], 7)
+
+    def test_dispatch_not_star(self):
+        """Dispatch is the reference, not the star; what is not dispatched is counted apart, per period."""
+        p = self._product("Dispatch")
+        dispatched = self._picking(p, 100)
+        starred = self._picking(p, 100, dispatched=False)
+        starred.priority = "1"
+        reverted = self._picking(p, 100, dispatched=False)
+        reverted.x_status_kirim = "belum"
+        late = self._picking(p, 100, hours=-24 * 3, dispatched=False)
+        self._picking(p, 100, dispatched=False, ptype=self.mtx_type)
+        self.assertEqual(dispatched.priority, "0")
+        _day, rows = self.Line._get_rows(scope="all")
+        self.assertEqual({r["picking"] for r in rows if r["kind"] != "agent"}, {dispatched})
+        data = self._data()
+        self.assertEqual((data["count"], data["undispatched"]), (2, 2))
+        self.assertEqual((self._data("late")["count"], self._data("late")["undispatched"]), (0, 1))
+        self.assertEqual(self._data("d1")["undispatched"], 0)
+        search = self.env["stock.picking"].search
+        self.assertEqual(search(self.Line.action_open_undispatched(data["date"], "today")["domain"]), starred | reverted)
+        self.assertEqual(search(self.Line.action_open_undispatched(data["date"], "late")["domain"]), late)
+
+    def test_dispatch_wizard(self):
+        """The new WH/OUT made by Dispatch is in the monitor on its date, the rest stays out."""
+        p = self._product("Wizard")
+        self.out_type.sequence_code = "OUT"
+        source = self._picking(p, 100, dispatched=False)
+        source.move_ids.x_qty_kirim = 60
+        day = self.env["mst.receipt.monitor.line"]._get_day(False)[0]
+        self.env["x_perintah_kirim_wiz"].create({
+            "x_picking_id": source.id, "x_tanggal": day + timedelta(days=1)}).action_x_process()
+        _day, rows = self.Line._get_rows(period="d1", scope="all")
+        self.assertEqual([(r["picking"] != source, r["yds"]) for r in rows], [(True, 60)])
 
     def test_sample_from_sample_location(self):
         """T-05: small delivery whose rolls all come from SAM0500 is a sample even without a note."""
