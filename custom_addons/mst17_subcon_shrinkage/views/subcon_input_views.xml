@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="subcon_greige_bgrade_view_tree" model="ir.ui.view">
+        <field name="name">mst.subcon.greige.bgrade.tree</field>
+        <field name="model">mst.subcon.greige.bgrade</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="subcon_product_ids" column_invisible="1"/>
+                <field name="subcon_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="qty" sum="Total"/>
+                <field name="note"/>
+                <field name="write_uid" string="Updated by" optional="hide"/>
+                <field name="write_date" string="Updated on" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="subcon_greige_bgrade_view_search" model="ir.ui.view">
+        <field name="name">mst.subcon.greige.bgrade.search</field>
+        <field name="model">mst.subcon.greige.bgrade</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="subcon_id"/>
+                <field name="product_id"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_subcon_greige_bgrade" model="ir.actions.act_window">
+        <field name="name">Subcon Greige B Grade</field>
+        <field name="res_model">mst.subcon.greige.bgrade</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Fill in the greige B grade per subcon and product</p>
+            <p>Several lines for one subcon and product are added up.</p>
+        </field>
+    </record>
+
+    <record id="subcon_nano_view_tree" model="ir.ui.view">
+        <field name="name">mst.subcon.nano.tree</field>
+        <field name="model">mst.subcon.nano</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="order_product_ids" column_invisible="1"/>
+                <field name="order_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="fg_qty"/>
+                <field name="rm_product_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="rm_qty"/>
+                <field name="buyer"/>
+                <field name="write_uid" string="Updated by" optional="hide"/>
+                <field name="write_date" string="Updated on" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="subcon_nano_view_search" model="ir.ui.view">
+        <field name="name">mst.subcon.nano.search</field>
+        <field name="model">mst.subcon.nano</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="order_id"/>
+                <field name="product_id"/>
+                <field name="buyer"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_subcon_nano" model="ir.actions.act_window">
+        <field name="name">Old NANO PO</field>
+        <field name="res_model">mst.subcon.nano</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Fill in the old NANO purchase orders</p>
+            <p>One line per PO and product. Receipts and QC come from Odoo, the raw material is typed here in meters.</p>
+        </field>
+    </record>
+
+    <record id="subcon_service_view_tree" model="ir.ui.view">
+        <field name="name">mst.subcon.service.tree</field>
+        <field name="model">mst.subcon.service</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="note"/>
+                <field name="write_uid" string="Updated by" optional="hide"/>
+                <field name="write_date" string="Updated on" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="subcon_service_view_search" model="ir.ui.view">
+        <field name="name">mst.subcon.service.search</field>
+        <field name="model">mst.subcon.service</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_subcon_service" model="ir.actions.act_window">
+        <field name="name">Services on MST Fabric</field>
+        <field name="res_model">mst.subcon.service</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">List the services that work on MST fabric</p>
+            <p>For MSU, % B+BS MST Fabric is only filled in for these services.</p>
+        </field>
+    </record>
+</odoo>

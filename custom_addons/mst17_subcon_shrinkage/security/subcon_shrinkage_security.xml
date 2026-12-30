@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PPIC gets this group next to Inventory / User. Purchase users have it by default. -->
+    <record id="group_subcon_input" model="res.groups">
+        <field name="name">MST: Subcon Shrinkage Input</field>
+        <field name="comment">Fill in the greige B grade, the old NANO purchase orders and the services on MST fabric.</field>
+    </record>
+    <record id="purchase.group_purchase_user" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_subcon_input'))]"/>
+    </record>
+</odoo>

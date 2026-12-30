@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_subcon_shrinkage_purchase,mst.subcon.shrinkage purchase,model_mst_subcon_shrinkage,purchase.group_purchase_user,1,0,0,0
+access_subcon_shrinkage_stock,mst.subcon.shrinkage stock,model_mst_subcon_shrinkage,stock.group_stock_user,1,0,0,0
+access_subcon_greige_bgrade_input,mst.subcon.greige.bgrade input,model_mst_subcon_greige_bgrade,group_subcon_input,1,1,1,1
+access_subcon_greige_bgrade_stock,mst.subcon.greige.bgrade stock,model_mst_subcon_greige_bgrade,stock.group_stock_user,1,0,0,0
+access_subcon_nano_input,mst.subcon.nano input,model_mst_subcon_nano,group_subcon_input,1,1,1,1
+access_subcon_nano_stock,mst.subcon.nano stock,model_mst_subcon_nano,stock.group_stock_user,1,0,0,0
+access_subcon_service_input,mst.subcon.service input,model_mst_subcon_service,group_subcon_input,1,1,1,1
+access_subcon_service_stock,mst.subcon.service stock,model_mst_subcon_service,stock.group_stock_user,1,0,0,0

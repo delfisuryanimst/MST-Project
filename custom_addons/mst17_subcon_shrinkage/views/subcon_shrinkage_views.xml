@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="subcon_shrinkage_view_tree" model="ir.ui.view">
+        <field name="name">mst.subcon.shrinkage.tree</field>
+        <field name="model">mst.subcon.shrinkage</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" decoration-danger="grade_check == 'not_valid'">
+                <field name="source"/>
+                <field name="partner_id" optional="show"/>
+                <field name="order_date" optional="show"/>
+                <field name="last_receipt_date" optional="hide"/>
+                <field name="line_no" optional="hide"/>
+                <field name="product_id"/>
+                <field name="fg_qty" optional="show"/>
+                <field name="fg_uom_id" optional="show"/>
+                <field name="produced_qty" optional="hide"/>
+                <field name="receipt_qty" sum="Total" optional="show"/>
+                <field name="difference" sum="Total" optional="hide"/>
+                <field name="inspected" sum="Total" optional="hide"/>
+                <field name="qty_pass" sum="Total" optional="hide"/>
+                <field name="qty_down" sum="Total" optional="hide"/>
+                <field name="qty_scrap" sum="Total" optional="hide"/>
+                <field name="qc_bs" sum="Total" optional="hide"/>
+                <field name="status" optional="show"/>
+                <field name="rm_product_id" optional="show"/>
+                <field name="quantity" optional="hide"/>
+                <field name="rm_uom_id" optional="hide"/>
+                <field name="rm_qty" optional="show"/>
+                <field name="rm_qty_fg" optional="show"/>
+                <field name="released_qty" optional="hide"/>
+                <field name="odoo_loss" optional="hide"/>
+                <field name="odoo_b_bs_grade" optional="hide"/>
+                <field name="qty_a1" sum="Total" optional="hide"/>
+                <field name="qty_a0" sum="Total" optional="hide"/>
+                <field name="qty_as" sum="Total" optional="hide"/>
+                <field name="qty_a2" sum="Total" optional="hide"/>
+                <field name="qty_b" sum="Total" optional="hide"/>
+                <field name="qty_bs" sum="Total" optional="hide"/>
+                <field name="services" optional="hide"/>
+                <field name="total_a" sum="Total"/>
+                <field name="total_b_greige" sum="Total"/>
+                <field name="total_b_finish" sum="Total"/>
+                <field name="total_bs" sum="Total"/>
+                <field name="total_finish" sum="Total"/>
+                <field name="loss_pct"/>
+                <field name="b_bs_makloon_pct" optional="show"/>
+                <field name="b_bs_mst_pct" optional="show"/>
+                <field name="b_greige_pct" optional="show"/>
+                <field name="partner_ref" optional="hide"/>
+                <field name="purchase_names" optional="hide"/>
+                <field name="remarks" optional="hide"/>
+                <field name="qty_return" sum="Total" optional="show"/>
+                <field name="qty_admin_return" sum="Total" optional="hide"/>
+                <field name="grade_check" widget="badge" decoration-success="grade_check == 'valid'" decoration-danger="grade_check == 'not_valid'"/>
+                <field name="check_note" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="subcon_shrinkage_view_pivot" model="ir.ui.view">
+        <field name="name">mst.subcon.shrinkage.pivot</field>
+        <field name="model">mst.subcon.shrinkage</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="partner_id" type="row"/>
+                <field name="total_finish" type="measure"/>
+                <field name="total_a" type="measure"/>
+                <field name="total_b_finish" type="measure"/>
+                <field name="total_bs" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="subcon_shrinkage_view_search" model="ir.ui.view">
+        <field name="name">mst.subcon.shrinkage.search</field>
+        <field name="model">mst.subcon.shrinkage</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="source"/>
+                <field name="partner_id"/>
+                <field name="product_id"/>
+                <field name="rm_product_id"/>
+                <field name="purchase_names"/>
+                <field name="partner_ref"/>
+                <filter name="valid" string="Grade Valid" domain="[('grade_check', '=', 'valid')]"/>
+                <filter name="not_valid" string="Grade Not Valid" domain="[('grade_check', '=', 'not_valid')]"/>
+                <filter name="no_receipt" string="No Receipt" domain="[('grade_check', '=', 'no_receipt')]"/>
+                <separator/>
+                <filter name="notes" string="With Check Notes" domain="[('check_note', '!=', False)]"/>
+                <filter name="returns" string="Has Returns" domain="['|', ('qty_return', '!=', 0), ('qty_admin_return', '!=', 0)]"/>
+                <separator/>
+                <filter name="closed" string="Closed" domain="[('status', '=ilike', 'closed')]"/>
+                <filter name="open" string="Not Closed" domain="['|', ('status', '=', False), '!', ('status', '=ilike', 'closed')]"/>
+                <filter name="nano" string="Old NANO PO" domain="[('nano_id', '!=', False)]"/>
+                <separator/>
+                <filter name="date" string="Order Date" date="order_date"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_source" string="Subcon" context="{'group_by': 'source'}"/>
+                    <filter name="group_vendor" string="Vendor" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_product" string="Product" context="{'group_by': 'product_id'}"/>
+                    <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="group_check" string="Grade Check" context="{'group_by': 'grade_check'}"/>
+                    <filter name="group_month" string="Order Month" context="{'group_by': 'order_date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_subcon_shrinkage" model="ir.actions.act_window">
+        <field name="name">Subcon Shrinkage</field>
+        <field name="res_model">mst.subcon.shrinkage</field>
+        <field name="view_mode">tree,pivot</field>
+    </record>
+
+    <!-- The menu refreshes the report first. -->
+    <record id="action_open_subcon_shrinkage" model="ir.actions.server">
+        <field name="name">Subcon Shrinkage - Open</field>
+        <field name="model_id" ref="model_mst_subcon_shrinkage"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open()</field>
+    </record>
+</odoo>

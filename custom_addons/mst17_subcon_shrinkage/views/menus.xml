@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Not under Purchase > Reporting: only the Purchase Administrator sees that menu. -->
+    <menuitem id="menu_subcon_shrinkage_purchase" name="Subcon Shrinkage" parent="purchase.menu_procurement_management" sequence="61"/>
+    <menuitem id="menu_subcon_shrinkage_purchase_1" name="Shrinkage Report" parent="menu_subcon_shrinkage_purchase" action="action_open_subcon_shrinkage" sequence="1"/>
+    <menuitem id="menu_subcon_shrinkage_purchase_2" name="Greige B Grade" parent="menu_subcon_shrinkage_purchase" action="action_subcon_greige_bgrade" sequence="2"/>
+    <menuitem id="menu_subcon_shrinkage_purchase_3" name="Old NANO PO" parent="menu_subcon_shrinkage_purchase" action="action_subcon_nano" sequence="3"/>
+    <menuitem id="menu_subcon_shrinkage_purchase_4" name="Services on MST Fabric" parent="menu_subcon_shrinkage_purchase" action="action_subcon_service" sequence="4"/>
+
+    <!-- Same screens for PPIC and QC, who work in Inventory. -->
+    <menuitem id="menu_subcon_shrinkage_stock" name="Subcon Shrinkage" parent="stock.menu_stock_warehouse_mgmt" sequence="61" groups="stock.group_stock_user"/>
+    <menuitem id="menu_subcon_shrinkage_stock_1" name="Shrinkage Report" parent="menu_subcon_shrinkage_stock" action="action_open_subcon_shrinkage" sequence="1"/>
+    <menuitem id="menu_subcon_shrinkage_stock_2" name="Greige B Grade" parent="menu_subcon_shrinkage_stock" action="action_subcon_greige_bgrade" sequence="2"/>
+    <menuitem id="menu_subcon_shrinkage_stock_3" name="Old NANO PO" parent="menu_subcon_shrinkage_stock" action="action_subcon_nano" sequence="3"/>
+    <menuitem id="menu_subcon_shrinkage_stock_4" name="Services on MST Fabric" parent="menu_subcon_shrinkage_stock" action="action_subcon_service" sequence="4"/>
+</odoo>
