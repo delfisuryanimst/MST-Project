@@ -390,25 +390,29 @@ class MstQcInspection(models.Model):
         result_type = self.result_type
         lot_warna_before = lot.mst_lot_warna
         above_tolerance = self._diff_above_tolerance()
+        left = qty_before - self.qty_scrap - self.qty_down
+        renamed = not self.piece_ids and not self._is_product_change() and self._is_renamed(qty_before)
+        makes_document = (self.piece_ids or self._is_product_change() or renamed or left != qty_before
+                          or not float_is_zero(left - self.qty_result, precision_rounding=self._rounding()))
+        released = self._release_reservation(lot) if makes_document else []
         if self._lot_warna_changed() and not lot._mst_old_name():  # an old roll gets it on its new lot
             lot._roll_event("lot_warna", lot.mst_lot_warna, self.lot_warna_result, self.picking_id)
             lot.sudo().mst_lot_warna = self.lot_warna_result
         if self.qty_scrap > 0:
             self.scrap_ids |= self._make_scrap(self.qty_scrap)
-        left = qty_before - self.qty_scrap - self.qty_down
         if self.piece_ids:
             self.conversion_ids |= self._make_split()
         elif self._is_product_change():
             self.conversion_ids |= self._make_product_change(left, self.qty_result)
         else:
             downgrade = self.qty_down > 0 and self._make_downgrade(self.qty_down)
-            renamed = self._is_renamed(qty_before)
             if renamed or not float_is_zero(left - self.qty_result, precision_rounding=self._rounding()):
                 new_lot = self._get_old_lot(self._old_name(self.qty_result)) if renamed else lot
                 self.conversion_ids |= self._make_qty_adjust(left, self.qty_result, above_tolerance, new_lot)
             if downgrade:
                 self.conversion_ids |= downgrade
                 self.lot_id._mst_move_epc(downgrade.produce_line_ids.lot_id, downgrade)
+        self._reserve_again(released, lot | self.conversion_ids.produce_line_ids.lot_id)
         self.write({
             "result_state": "validated",
             "qty_before": qty_before,
@@ -419,6 +423,52 @@ class MstQcInspection(models.Model):
         })
         if self.qty_down > 0 or self.qty_scrap > 0 or self._is_product_change() or above_tolerance:
             self.alert_id = self._make_alert()
+
+    # ------------------------------------------------------------------ reservations (FDD appendix C)
+
+    def _release_reservation(self, lots):
+        """Free these rolls in the QC location before the documents take them.
+        Returns [(transfer line, released qty in the product unit)]; the empty lines are kept for _reserve_again."""
+        lines = self.env["stock.move.line"].sudo().search([
+            ("lot_id", "in", lots.ids), ("location_id", "child_of", self.location_id.id),
+            ("state", "not in", ("done", "cancel")), ("quantity", ">", 0)])
+        released = [(line, line.quantity_product_uom) for line in lines.sorted(lambda l: (l.move_id.date, l.id))]
+        for line in lines:
+            line.quantity = 0
+        return released
+
+    def _reserve_again(self, released, lots):
+        """Give every transfer its qty back, as far as there is stock, from the result lots of the same product
+        (the roll itself first). What became scrap, B Grade or another product is not reserved again."""
+        for line, qty in released:
+            old_lot, uom, need, free_line, taken = line.lot_id, line.product_id.uom_id, qty, line, []
+            for lot in lots.filtered(lambda l, line=line: l.product_id == line.product_id):
+                for quant in self.env["stock.quant"].sudo().search([
+                        ("lot_id", "=", lot.id), ("location_id", "child_of", self.location_id.id)]):
+                    take = min(need, quant.quantity - quant.reserved_quantity)
+                    if float_compare(take, 0, precision_rounding=uom.rounding) <= 0:
+                        continue
+                    vals = {"lot_id": lot.id, "location_id": quant.location_id.id, "package_id": quant.package_id.id,
+                            "quantity": uom._compute_quantity(take, line.product_uom_id, rounding_method="HALF-UP")}
+                    same = line.move_id.move_line_ids.filtered(
+                        lambda l, q=quant, line=line: l != line and l.quantity > 0 and l.picked == line.picked
+                        and (l.lot_id, l.location_id, l.package_id) == (q.lot_id, q.location_id, q.package_id))[:1]
+                    if same:  # the pieces of a cancelled split are one roll again
+                        same.quantity += vals["quantity"]
+                    elif free_line:
+                        free_line.write(vals)
+                        free_line = False
+                    else:
+                        line.copy(vals)
+                    need -= take
+                    taken.append("%s %s" % (lot.name, vals["quantity"]))
+            changed = lots != old_lot or not float_is_zero(need, precision_rounding=uom.rounding)
+            if changed and line.picking_id:
+                line.picking_id.message_post(body=_(
+                    "QC changed roll %(roll)s of this transfer (reserved %(qty)s). Reserved now: %(taken)s",
+                    roll=old_lot.name, qty=qty, taken=", ".join(taken) or _("nothing")))
+            if free_line:
+                free_line.unlink()
 
     # ------------------------------------------------------------------ documents
 
@@ -672,6 +722,9 @@ class MstQcInspection(models.Model):
     def _cancel_result(self):
         self.ensure_one()
         lot = self.lot_id
+        # Only the roll's own product: a B Grade result that is already reserved for another order stays refused.
+        released = self._release_reservation(lot | self.conversion_ids.produce_line_ids.lot_id.filtered(
+            lambda l: l.product_id == self.product_id))
         reversed_docs = self.env["qc.conversion"]
         for conversion in self.conversion_ids.sorted("id", reverse=True):
             consumed = conversion.move_ids.filtered(lambda m: m.location_id.usage == "internal")
@@ -683,6 +736,7 @@ class MstQcInspection(models.Model):
                 location=conversion.consume_line_ids[:1].location_id)
         for scrap in self.scrap_ids:
             self._return_scrap(scrap)
+        self._reserve_again(released, lot)
         for other in self.conversion_ids.produce_line_ids.lot_id - lot:
             other._mst_move_epc(lot, reversed_docs[:1])
         if (lot.mst_lot_warna or "") != (self.lot_warna_before or ""):

@@ -194,6 +194,105 @@ class TestQcRoll(TransactionCase):
 
     # ------------------------------------------------------------------ phase 2 and 3
 
+    # ------------------------------------------------------------------ reserved rolls (FDD appendix C)
+    def _reserve(self, lot, qty, dest=None):
+        """Open transfer out of the QC location that has reserved this roll."""
+        picking = self.env["stock.picking"].create({
+            "picking_type_id": self.wh.int_type_id.id, "location_id": self.qc.id,
+            "location_dest_id": (dest or self.l0500).id, "move_ids": [(0, 0, {
+                "name": "back", "product_id": lot.product_id.id, "product_uom_qty": qty,
+                "product_uom": lot.product_id.uom_id.id, "location_id": self.qc.id,
+                "location_dest_id": (dest or self.l0500).id})]})
+        picking.action_confirm()
+        picking.action_assign()
+        self.assertEqual(self._reserved(picking), {lot.name: qty})
+        return picking
+
+    def _reserved(self, picking):
+        """{lot name: qty} of the transfer; also checks that the stock says the same."""
+        lines = picking.move_line_ids
+        for lot in lines.lot_id:
+            quants = self.env["stock.quant"].search([("lot_id", "=", lot.id), ("location_id", "=", self.qc.id)])
+            self.assertAlmostEqual(sum(quants.mapped("reserved_quantity")),
+                                   sum(lines.filtered(lambda l: l.lot_id == lot).mapped("quantity")))
+        return {line.lot_id.name: round(line.quantity, 2) for line in lines}
+
+    def test_reserved_roll_qty_scrap_downgrade(self):
+        """The transfer keeps what is left of the roll, and gets a note."""
+        for vals in ({"reason": "Short"}, {"qty_scrap": 10}, {"qty_down": 10, "product_result_id": self.product_b.id}):
+            lot = self._roll(50)
+            picking = self._reserve(lot, 50)
+            self._inspection(lot, 40, **vals).action_validate_result()
+            self.assertEqual(self._reserved(picking), {lot.name: 40}, vals)
+            self.assertEqual(picking.move_ids.state, "partially_available")
+            self.assertIn("reserved 50", picking.message_ids[0].body)
+
+    def test_reserved_roll_split(self):
+        """The pieces take over the reservation: the roll first, then the new piece."""
+        lot = self._roll(50)
+        picking = self._reserve(lot, 50)
+        ins = self._inspection(lot, 0, piece_ids=[(0, 0, {"qty": 20}), (0, 0, {"qty": 30})])
+        ins.action_validate_result()
+        piece = ins.piece_ids.new_lot_id
+        self.assertEqual(self._reserved(picking), {lot.name: 30, piece.name: 20})
+        self.assertEqual(picking.move_ids.state, "assigned")
+        ins.action_cancel_result()
+        self.assertEqual((self._reserved(picking), self._qty(lot), self._qty(piece)), ({lot.name: 50}, 50, 0))
+        self.assertEqual((len(picking.move_line_ids), picking.move_ids.state), (1, "assigned"))
+
+    def test_reserved_roll_partly(self):
+        """Only what was reserved comes back, not the whole roll."""
+        lot = self._roll(50)
+        picking = self._reserve(lot, 20)
+        self._inspection(lot, 40, qty_scrap=10).action_validate_result()
+        self.assertEqual(self._reserved(picking), {lot.name: 20})
+        self.assertFalse(picking.message_ids.filtered(lambda m: "QC changed" in (m.body or "")))
+
+    def test_reserved_roll_product_change(self):
+        """The transfer asks for the old product, so nothing can be reserved for it anymore."""
+        lot = self._roll(50)
+        picking = self._reserve(lot, 50)
+        ins = self._inspection(lot, 50, product_result_id=self.product_a2.id, reason="Colour")
+        ins.action_validate_result()
+        self.assertFalse(picking.move_line_ids)
+        self.assertEqual(picking.move_ids.state, "confirmed")
+        self.assertIn("nothing", picking.message_ids[0].body)
+        self.assertEqual(sum(self.env["stock.quant"].search([("lot_id", "=", lot.id)]).mapped("reserved_quantity")), 0)
+
+    def test_reserved_old_roll(self):
+        """An old roll goes on under its new lot name, also in the transfer."""
+        lot = self._old_roll(80.93)
+        picking = self._reserve(lot, 80.93)
+        ins = self._inspection(lot, 80, lot_warna_result="04")
+        ins.action_validate_result()
+        self.assertEqual(self._reserved(picking), {"P02470.83013022.04.0001.08000": 80})
+        ins.action_cancel_result()
+        self.assertEqual(self._reserved(picking), {lot.name: 80})
+
+    def test_reserved_roll_not_touched(self):
+        """Pass and Lot Warna of an ID Roll make no document: the transfer line stays as it is."""
+        lot = self._roll(50)
+        picking = self._reserve(lot, 50)
+        line = picking.move_line_ids
+        self._inspection(lot, 50, lot_warna_result="19").action_validate_result()
+        self.assertEqual((picking.move_line_ids, self._reserved(picking)), (line, {lot.name: 50}))
+
+    def test_reserved_roll_refused_result(self):
+        """A refused Validate leaves the reservation alone."""
+        lot = self._roll(50)
+        picking = self._reserve(lot, 50)
+        with self.assertRaises(UserError):
+            self._inspection(lot, 40).action_validate_result()  # reason missing
+        self.assertEqual(self._reserved(picking), {lot.name: 50})
+
+    def test_reserved_roll_koordinator_without_sales(self):
+        """The Koordinator needs no rights on the customer delivery that reserved the roll."""
+        lot = self._roll(50)
+        picking = self._reserve(lot, 50)
+        user = self._user("stock.group_stock_user", "mst17_qc_roll.group_qc_koordinator")
+        self._inspection(lot, 40, qty_scrap=10).with_user(user).action_validate_result()
+        self.assertEqual(self._reserved(picking), {lot.name: 40})
+
     def _user(self, *groups):
         return self.env["res.users"].create({
             "name": "QC test user", "login": "qc_test_%s" % len(self.env["res.users"].search([])),

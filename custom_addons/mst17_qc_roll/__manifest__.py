@@ -1,6 +1,6 @@
 {
     "name": "QC Roll",
-    "version": "17.0.1.6.0",
+    "version": "17.0.1.7.0",
     "summary": "QC per roll: one Validate creates the Scrap / Simplified MO, the lot name never changes",
     "description": """
 QC - ID Roll
@@ -16,6 +16,7 @@ The old Quality Control flow (Quality Alert > Execute) is not changed: both menu
   and the Scrap, all done, and an automatic read only QC Roll Alert.
 
 * Mass Lot Warna: one Lot Warna for many rolls by scan or typed ID Roll (also callable by MST Mobile).
+* A reserved roll can be validated: its reservation is released first and given back from the result lots.
 * Label reprint flags: a lot remembers what its last label showed; a transfer lists only the rolls
   whose qty, Lot Warna or product changed, and new pieces.
 * Qty correction value rule decided by Finance (company): Carry (value stays) or Tolerance.
