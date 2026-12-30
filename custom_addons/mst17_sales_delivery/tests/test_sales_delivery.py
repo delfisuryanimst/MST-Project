@@ -170,6 +170,98 @@ class TestSalesDelivery(TransactionCase):
                                                 ("qty_new", qty_new), ("none", none), ("admin_only", admin_only))}
         self.assertEqual(counted, {same.name, qty_new.name}, names)
 
+    def _day_total(self, start, end):
+        lines = self.engine._lines(start, end, {"all": True})
+        return self.engine._sum(lines, netto=True)[0], lines
+
+    def test_admin_return_part_without_replacement(self):
+        """Only a part came back: the delivery stays, minus the admin return, in its own month."""
+        sent = self._deliver(self._product(), 695)
+        back = self._return(sent, 395, admin=True, when=datetime(2019, 4, 5, 3))
+        self.assertEqual((sent.delivery_excluded, sent.delivery_reduced, back.delivery_excluded), (False, True, True))
+        total = self._day_total(MARCH, date(2019, 3, 31))[0]
+        self.assertEqual((total["sent"], total["returned"], total["netto"]), (300, 0, 300))
+        self.assertFalse(self._day_total(date(2019, 4, 1), date(2019, 4, 30))[1])
+        chains = self.engine._report("month", MARCH, False)["chains"]["rows"]
+        row = next(r for r in chains if r[0].startswith(sent.name))
+        self.assertIn("(retur 395 yds)", row[0])
+        self.assertEqual((row[2]["text"], row[3]), ("retur sebagian", "Asli dikurangi retur, di Mar"))
+        # A second admin return takes the rest: nothing is counted any more.
+        self._return(sent, 300, admin=True)
+        self.assertEqual((sent.delivery_excluded, sent.delivery_reduced), (True, False))
+        self.assertFalse(self._march())
+
+    def test_admin_return_part_with_replacement(self):
+        """The returned part was sent again: the same quantity counts the original in full, another
+        quantity counts the rest of the original plus the replacement."""
+        same = self._deliver(self._product(), 3967)
+        self._return(same, 695, admin=True)
+        same_new = self._replace(same, 695)
+        self.assertEqual((same.delivery_excluded, same.delivery_reduced, same_new.delivery_excluded),
+                         (False, False, True))
+        self.assertEqual(self.engine._sum(self._march(), True)[0]["sent"], 3967)
+        other = self._deliver(self._product(), 1000)
+        self._return(other, 200, admin=True)
+        other_new = self._replace(other, 150)
+        self.assertEqual((other.delivery_reduced, other_new.delivery_excluded), (True, False))
+        self.assertEqual(self.engine._sum(self._march(), True)[0]["sent"], 3967 + 800 + 150)
+
+    def test_admin_return_of_a_replacement(self):
+        """Chains in a chain count once: by what stays at the customer in the end."""
+        def chain(*steps):
+            """Deliver steps[0]; every next step is an admin return in full and a replacement."""
+            pickings = [self._deliver(self._product(), steps[0])]
+            for qty in steps[1:]:
+                self._return(pickings[-1], pickings[-1].move_ids.quantity, admin=True)
+                if qty:
+                    pickings.append(self._replace(pickings[-1], qty))
+            return [not picking.delivery_excluded for picking in pickings]
+
+        self.assertEqual(chain(1000, 1000, 1000), [True, False, False])
+        self.assertEqual(chain(1000, 1000, 900), [False, False, True])
+        self.assertEqual(chain(1000, 800, 1000), [True, False, False])
+        self.assertEqual(chain(1000, 1000, 0), [False, False])
+        self.assertEqual(self.engine._sum(self._march(), True)[0]["sent"], 1000 + 900 + 1000)
+
+    def test_customer_return_of_a_replacement(self):
+        """WH/OUT/03408 -> 08325: the replacement has the admin mark, its later return is from the customer."""
+        original = self._deliver(self._product(), 3967)
+        self._return(original, 695, admin=True)
+        replacement = self._replace(original, 695)
+        replacement.admin_return = True
+        back = self._return(replacement, 395)
+        self.assertEqual([p.delivery_excluded for p in (original, replacement, back)], [False, True, False])
+        total = self.engine._sum(self._march(), True)[0]
+        self.assertEqual((total["sent"], total["returned"], total["netto"]), (3967, 395, 3572))
+
+    def test_admin_return_part_products_and_units(self):
+        """Per product: a line that came back in full disappears; a return in another unit is converted.
+        A customer return keeps its own place."""
+        full, half = self._product(), self._product()
+        order = self.env["sale.order"].create({
+            "partner_id": self.partner.id, "user_id": self.own.id, "team_id": self.team.id,
+            "order_line": [Command.create({"product_id": p.id, "product_uom_qty": 100}) for p in (full, half)]})
+        order.action_confirm()
+        sent = self._validate(order.picking_ids)
+        wizard = self.env["stock.return.picking"].with_context(
+            active_id=sent.id, active_model="stock.picking").create({})
+        for line in wizard.product_return_moves:
+            line.quantity = 100 if line.product_id == full else 50
+        back = self.env["stock.picking"].browse(wizard.create_returns()["res_id"])
+        back.admin_return = True
+        move = back.move_ids.filtered(lambda m: m.product_id == half)
+        move.write({"product_uom": self.env.ref("uom.product_uom_meter").id, "product_uom_qty": 45.72})
+        self._validate(back)
+        lines = self._march()
+        self.assertEqual([line["product_id"] for line in lines], [half.id])
+        self.assertAlmostEqual(lines[0]["value"], 50, places=1)
+        customer = self._deliver(self._product(), 1000)
+        self._return(customer, 200)
+        self.assertFalse(customer.delivery_reduced)
+        total = self.engine._sum(self._march(), True)[0]
+        self.assertAlmostEqual(total["sent"], 1050, places=1)
+        self.assertEqual(total["returned"], 200)
+
     def test_init_from_notes(self):
         """Install hook: admin returns and replacements are read from the old note texts."""
         fabric = self._product()

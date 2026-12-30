@@ -15,7 +15,8 @@ MONTHS_FULL = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "
 OZ_TO_GSM = 33.906
 KANTONG = "kain kantong"
 SAME_TOTAL = 0.005  # PPIC decision 20 Oct 2026: under 0.5% difference = revision without qty change
-CHAIN_KINDS = {"same": ("revisi non-qty", "gr"), "qty": ("revisi qty", "bad"), "none": ("tanpa pengganti", "gr")}
+CHAIN_KINDS = {"same": ("revisi non-qty", "gr"), "qty": ("revisi qty", "bad"), "none": ("tanpa pengganti", "gr"),
+               "part": ("retur sebagian", "gr"), "part_qty": ("retur sebagian, revisi qty", "bad")}
 KIND_LABELS = {"yds": "yds", "yarn_kg": "Benang (kg)", "yarn_unit": "Benang", "kg": "Kg tanpa GSM / lebar",
                "other": "Lainnya"}
 PAYMENT = {"paid": ("Lunas", "ok"), "in_payment": ("Lunas", "ok"), "partial": ("Sebagian", "gr"),
@@ -104,12 +105,15 @@ class SalesDeliveryEngine(models.AbstractModel):
     def _admin_returns(self):
         return self.env["stock.picking"].sudo().search([
             ("state", "=", "done"), ("picking_type_code", "=", "incoming"), ("return_id", "!=", False),
-            "|", ("admin_return", "=", True), ("return_id.admin_return", "=", True),
+            # A return of a replacement without its own mark is a customer return.
+            "|", ("admin_return", "=", True),
+            "&", ("return_id.admin_return", "=", True), ("return_id.replacement_of_id", "=", False),
         ])
 
     @api.model
     def _chains(self, returns):
-        """Original WH/OUT -> admin return WH/IN -> replacement WH/OUT, counted once."""
+        """Original WH/OUT -> admin return WH/IN -> replacement WH/OUT, counted once. When only a part came
+        back, the rest of the original still counts (kinds "part" and "part_qty")."""
         Picking = self.env["stock.picking"].sudo()
         originals = returns.return_id
         replacements = Picking.search([
@@ -122,18 +126,51 @@ class SalesDeliveryEngine(models.AbstractModel):
         for picking in replacements:
             origin = picking.replacement_of_id
             new[(origin.return_id or origin).id] |= picking
-        totals = self._picking_totals(originals | replacements)
+        totals = self._picking_totals(originals | returns | replacements)
+
+        def came_back(picking):
+            return sum(totals[p.id] for p in back[picking.id])
+
+        def net(picking, seen=()):
+            """What stays at the customer of a delivery, with the replacements of its own admin returns."""
+            if picking.id in seen:
+                return 0.0
+            return totals[picking.id] - came_back(picking) + sum(net(p, (*seen, picking.id)) for p in new[picking.id])
+
+        kinds = {}
+        for original in originals:
+            replaced, before, returned = new[original.id], totals[original.id], came_back(original)
+            after = sum(net(p, (original.id,)) for p in replaced)
+            margin = SAME_TOTAL * before
+            part = before - returned > margin
+            # The whole delivery, or just the part that came back, was sent again.
+            if replaced and (min(abs(before - after), abs(returned - after)) < margin if before else not after):
+                kinds[original.id] = "same"
+            elif part:
+                kinds[original.id] = "part_qty" if replaced else "part"
+            else:
+                kinds[original.id] = "qty" if replaced else "none"
+
+        # A replacement can have an admin return too. It counts only when all its chains say so.
+        parent = {picking.id: original.id for original in originals for picking in new[original.id]}
+
+        def is_counted(picking):
+            if kinds.get(picking.id) in ("qty", "none"):
+                return False
+            above, seen = parent.get(picking.id), set()
+            while above and above not in seen:
+                if kinds[above] == "same":
+                    return False
+                seen.add(above)
+                above = parent.get(above)
+            return True
+
         chains = []
         for original in originals:
             replaced = new[original.id]
-            if not replaced:
-                kind, counted = "none", Picking.browse()
-            else:
-                before, after = totals[original.id], sum(totals[p.id] for p in replaced)
-                same = abs(before - after) < SAME_TOTAL * before if before else not after
-                kind, counted = ("same", original) if same else ("qty", replaced)
             chains.append({"original": original, "returns": back[original.id], "replacements": replaced,
-                           "kind": kind, "counted": counted, "totals": totals})
+                           "kind": kinds[original.id], "counted": (original | replaced).filtered(is_counted),
+                           "returned": came_back(original), "totals": totals})
         return chains
 
     # ------------------------------------------------------------------- data
@@ -148,9 +185,11 @@ class SalesDeliveryEngine(models.AbstractModel):
         return {"all": False, "team_ids": team_ids, "user_id": user.id}
 
     def _lines(self, start, end, scope, team_id=False, user_id=False):
-        """Done SO moves to (delivery) or from (return) a customer location, between two WIB dates."""
+        """Done SO moves to (delivery) or from (return) a customer location, between two WIB dates. A delivery
+        with a partial admin return (delivery_reduced) counts without the quantity that came back."""
         query = """
-            SELECT sm.id, sm.product_id, sm.product_uom, sm.quantity, sm.sale_line_id,
+            SELECT sm.id, sm.product_id, sm.product_uom, sm.quantity - COALESCE(back.quantity, 0) AS quantity,
+                   sm.sale_line_id,
                    (sm.date + interval '7 hours')::date AS day, sl.usage = 'customer' AS is_return,
                    sp.id AS picking_id, sp.name AS picking, rp.name AS origin,
                    so.partner_id, sol.salesman_id, so.team_id
@@ -161,6 +200,14 @@ class SalesDeliveryEngine(models.AbstractModel):
               JOIN stock_location dl ON dl.id = sm.location_dest_id
               LEFT JOIN stock_picking sp ON sp.id = sm.picking_id
               LEFT JOIN stock_picking rp ON rp.id = sp.return_id
+              LEFT JOIN LATERAL (
+                    SELECT SUM(bm.quantity / bu.factor * mu.factor) AS quantity
+                      FROM stock_move bm
+                      JOIN stock_picking bp ON bp.id = bm.picking_id AND bp.delivery_excluded
+                      JOIN uom_uom bu ON bu.id = bm.product_uom
+                      JOIN uom_uom mu ON mu.id = sm.product_uom
+                     WHERE bm.origin_returned_move_id = sm.id AND bm.state = 'done'
+                   ) back ON sp.delivery_reduced
              WHERE sm.state = 'done' AND sm.company_id = ANY(%s)
                AND sm.date >= %s AND sm.date < %s
                AND (sl.usage = 'customer') <> (dl.usage = 'customer')
@@ -179,7 +226,7 @@ class SalesDeliveryEngine(models.AbstractModel):
             params.append(user_id)
         self.env.flush_all()  # the query reads moves and pickings that may still be in the cache
         self.env.cr.execute(query, params)
-        rows = self.env.cr.dictfetchall()
+        rows = [row for row in self.env.cr.dictfetchall() if row["quantity"] > 0.0001]
         if rows:
             convert = self._converter({r["product_id"] for r in rows})
             uoms = {u.id: u for u in self.env["uom.uom"].browse({r["product_uom"] for r in rows})}
@@ -440,11 +487,16 @@ class SalesDeliveryEngine(models.AbstractModel):
             if (team_id and order.team_id.id != team_id) or (user_id and order.user_id.id != user_id):
                 continue
             label, pill = CHAIN_KINDS[chain["kind"]]
-            counted = {"same": "Asli, di %s" % MONTHS[_wib_date(original.date_done).month - 1],
-                       "qty": "Pengganti, di bulannya", "none": "Tidak dihitung"}[chain["kind"]]
+            month = MONTHS[_wib_date(original.date_done).month - 1]
+            counted = {"same": "Asli, di %s" % month, "qty": "Pengganti, di bulannya", "none": "Tidak dihitung",
+                       "part": "Asli dikurangi retur, di %s" % month,
+                       "part_qty": "Asli dikurangi retur, di %s + pengganti, di bulannya" % month}[chain["kind"]]
+            if chain["kind"] != "none" and not chain["counted"]:
+                counted = "Lihat rantai lain dokumen ini"
+            back = " (retur %s yds)" % _fmt(chain["returned"]) if original.delivery_reduced else ""
             rows.append([
-                "%s · %s · %s yds" % (original.name, _date(_wib_date(original.date_done), False),
-                                      _fmt(totals[original.id])),
+                "%s · %s · %s yds%s" % (original.name, _date(_wib_date(original.date_done), False),
+                                        _fmt(totals[original.id]), back),
                 ", ".join("%s · %s · %s yds" % (r.name, _date(_wib_date(r.date_done), False), _fmt(totals[r.id]))
                           for r in replaced) or "–",
                 {"text": label, "pill": pill}, counted,

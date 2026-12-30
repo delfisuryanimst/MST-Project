@@ -12,6 +12,7 @@
                     <field name="replacement_of_id" options="{'no_create': True}"
                            invisible="picking_type_code != 'outgoing'"/>
                     <field name="delivery_excluded" invisible="not delivery_excluded"/>
+                    <field name="delivery_reduced" invisible="not delivery_reduced"/>
                 </group>
             </group>
         </field>

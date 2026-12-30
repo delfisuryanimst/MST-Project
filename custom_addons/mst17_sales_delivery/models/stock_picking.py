@@ -19,6 +19,9 @@ class StockPicking(models.Model):
     delivery_excluded = fields.Boolean(
         "Tidak dihitung di Data Pengiriman", copy=False, readonly=True, index=True,
         help="Diisi otomatis dari Retur admin dan Pengganti dari.")
+    delivery_reduced = fields.Boolean(
+        "Dihitung dikurangi retur admin", copy=False, readonly=True,
+        help="Diisi otomatis: hanya sebagian yang diretur admin, sisanya tetap dihitung di Data Pengiriman.")
 
     def write(self, vals):
         res = super().write(vals)
@@ -39,13 +42,16 @@ class StockPicking(models.Model):
         engine = self.env["sales.delivery.engine"]
         returns = engine._admin_returns()
         excluded = Picking.search([("admin_return", "=", True)]) | returns
-        counted = Picking.browse()
+        counted, reduced = Picking.browse(), Picking.browse()
         for chain in engine._chains(returns):
             counted |= chain["counted"]
+            if chain["kind"] in ("part", "part_qty"):
+                reduced |= chain["original"] & chain["counted"]
             excluded |= chain["original"] | chain["replacements"]
         excluded -= counted
-        (Picking.search([("delivery_excluded", "=", True)]) - excluded).write({"delivery_excluded": False})
-        excluded.filtered(lambda p: not p.delivery_excluded).write({"delivery_excluded": True})
+        for name, pickings in (("delivery_excluded", excluded), ("delivery_reduced", reduced)):
+            (Picking.search([(name, "=", True)]) - pickings).write({name: False})
+            pickings.filtered(lambda p: not p[name]).write({name: True})
 
     @api.model
     def _init_admin_return_from_notes(self):
