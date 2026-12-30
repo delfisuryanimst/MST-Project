@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 
 from openpyxl import load_workbook
+from lxml.html import fromstring
 
 from odoo import fields, http
 from odoo.exceptions import UserError, ValidationError
@@ -208,6 +209,21 @@ class TestQcKpi(TransactionCase):
         self.assertIn('Customer KPI', html)
         self.assertIn('LAPORAN INSPECTING KAIN', html)
 
+    def test_14_print_pass_qty(self):
+        """Pass Qty sits next to Yds/Mtr, and every row keeps the same columns (with and without defects)."""
+        plain, defects = self._line(), self._line(lot='P0001.01.003.008.10000')
+        (plain | defects).write({'yard_counter_qty': 99, 'pass_qty': 95.5})
+        defects.detail_ids = [(0, 0, {'yard_ke': 10, 'no_cacat': 1, 'nilai_poin': 2, 'remarks': 'Bolong'}),
+                              (0, 0, {'yard_ke': 40, 'no_cacat': 4, 'nilai_poin': 3})]
+        html = self.env['ir.actions.report']._render_qweb_html(
+            'mst17_qc_kpi.report_inspect_customer', (plain | defects).ids)[0].decode()
+        rows = [[(td.text or '').strip() for td in tr.findall('td')]
+                for tr in fromstring(html).xpath("//table[contains(@class, 'table-bordered')]//tr")]
+        self.assertEqual(rows[0][:4], ['No Pcs', 'Yds/Mtr', 'Pass Qty', 'Lot'])
+        self.assertEqual([len(row) for row in rows], [11] * len(rows))
+        self.assertEqual([row[1:3] for row in rows[1:]], [['99', '95.5'], ['99', '95.5'], ['', '']])
+        self.assertEqual([row[-1] for row in rows], ['Keterangan', '', '', ''])  # left blank on purpose
+
 
 @tagged('post_install', '-at_install')
 class TestQcKpiExport(HttpCase):
@@ -217,7 +233,7 @@ class TestQcKpiExport(HttpCase):
         product = self.env['product.product'].create({'name': 'KPI Export', 'default_code': 'KX1', 'tracking': 'lot'})
         lot = self.env['stock.lot'].create({'name': 'P0001.01.003.007.10000', 'product_id': product.id})
         line = self.env['sh.quality.check.line'].create({
-            'name': 'QC X', 'product_id': product.id, 'lot_id': lot.id, 'x_roll_type': 'rp', 'yard_counter_qty': 100,
+            'name': 'QC X', 'product_id': product.id, 'lot_id': lot.id, 'x_roll_type': 'rp', 'yard_counter_qty': 100, 'pass_qty': 95,
             'lebar_inch': 58, 'akumulasi_poin': 5, 'nilai_grading': 3.1, 'detail_ids': [
                 (0, 0, {'yard_ke': 10, 'no_cacat': 1, 'nilai_poin': 2, 'remarks': 'Bolong'}),
                 (0, 0, {'yard_ke': 40, 'no_cacat': 4, 'nilai_poin': 3, 'remarks': 'Kotor'})]})
@@ -240,5 +256,5 @@ class TestQcKpiExport(HttpCase):
         rows = [list(r) for r in load_workbook(io.BytesIO(response.content)).active.iter_rows(values_only=True)]
         table = names.index('x_no_pcs')
         self.assertEqual([[str(v) if v else '' for v in r[table:]] for r in rows[1:]], [
-            ['7', '100', '3', '58', '10', '1', '2', '5', '3.1', 'Bolong'],
-            ['', '', '', '', '40', '4', '3', '', '', 'Kotor']])
+            ['7', '100', '95', '3', '58', '10', '1', '2', '5', '3.1'],
+            ['', '', '', '', '', '40', '4', '3', '', '']])

@@ -32,7 +32,7 @@
                     <table class="table table-sm table-bordered text-center" style="font-size:10px">
                         <thead>
                             <tr class="fw-bold" style="background:#eee">
-                                <td>No Pcs</td><td>Yds/Mtr</td><td>Lot</td><td>Lebar (Inch)</td><td>Yard Ke</td><td>No Cacat</td>
+                                <td>No Pcs</td><td>Yds/Mtr</td><td>Pass Qty</td><td>Lot</td><td>Lebar (Inch)</td><td>Yard Ke</td><td>No Cacat</td>
                                 <td>Nilai Point</td><td>AKUM</td><td>TOTAL POINT 100/sq yard</td><td>Keterangan</td>
                             </tr>
                         </thead>
@@ -40,21 +40,20 @@
                             <t t-foreach="lines" t-as="l">
                                 <t t-set="dets" t-value="l.detail_ids.sorted(key=lambda d: (d.yard_ke, d.id))"/>
                                 <tr t-if="not dets" style="border-top:2px solid #000">
-                                    <td t-esc="l.x_no_pcs"/><td t-esc="'%g' % l.yard_counter_qty"/><td t-esc="l.x_lot_no"/>
+                                    <td t-esc="l.x_no_pcs"/><td t-esc="'%g' % l.yard_counter_qty"/><td t-esc="'%g' % l.pass_qty"/><td t-esc="l.x_lot_no"/>
                                     <td t-esc="'%g' % l.lebar_inch"/><td/><td/><td/><td>0</td>
-                                    <td t-esc="'%.2f' % l.nilai_grading"/><td class="text-start" t-esc="l.description or ''"/>
+                                    <td t-esc="'%.2f' % l.nilai_grading"/><td/>
                                 </tr>
                                 <t t-foreach="dets" t-as="d">
                                     <tr t-att-style="'border-top:2px solid #000' if d_first else None">
                                         <t t-if="d_first">
-                                            <td t-esc="l.x_no_pcs"/><td t-esc="'%g' % l.yard_counter_qty"/><td t-esc="l.x_lot_no"/>
+                                            <td t-esc="l.x_no_pcs"/><td t-esc="'%g' % l.yard_counter_qty"/><td t-esc="'%g' % l.pass_qty"/><td t-esc="l.x_lot_no"/>
                                             <td t-esc="'%g' % l.lebar_inch"/>
                                         </t>
-                                        <t t-else=""><td/><td/><td/><td/></t>
+                                        <t t-else=""><td/><td/><td/><td/><td/></t>
                                         <td t-esc="'%g' % d.yard_ke"/><td t-esc="'%g' % d.no_cacat"/><td t-esc="'%g' % d.nilai_poin"/>
                                         <td t-esc="'%g' % sum(dets[:d_index + 1].mapped('nilai_poin'))"/>
-                                        <td><t t-if="d_first" t-esc="'%.2f' % l.nilai_grading"/></td>
-                                        <td class="text-start" t-esc="d.remarks or ''"/>
+                                        <td><t t-if="d_first" t-esc="'%.2f' % l.nilai_grading"/></td><td/>
                                     </tr>
                                 </t>
                             </t>
