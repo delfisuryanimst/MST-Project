@@ -17,7 +17,7 @@ set LOG=C:\odoo-dev\test-results.log
 
 REM Local stand-ins for live fields (allowed warehouses, SKU values, secondary unit) are installed in the test database only.
 REM -i installs only what is not there yet, so a module added to the list also gets into an existing database.
-set STANDINS=local_allowed_warehouse,local_sku_values,local_lot_epc,local_secondary_unit,local_secondary_move,local_qc_alert
+set STANDINS=local_allowed_warehouse,local_sku_values,local_lot_epc,local_secondary_unit,local_secondary_move,local_qc_alert,tama_subcon
 set ACTION=-i %STANDINS%,%MODULES% -u %MODULES%
 set PGPASSWORD=odoo
 pgsql\bin\psql.exe -h localhost -U odoo -d %DB% -c "select 1" >nul 2>&1
