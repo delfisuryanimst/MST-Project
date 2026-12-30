@@ -1,6 +1,6 @@
 {
     "name": "MST Hakatex Shrinkage",
-    "version": "17.0.1.0.0",
+    "version": "17.0.1.1.0",
     "summary": "Shrinkage per Hakatex PO line: greige sent, finish received per grade, QC result and returns",
     "description": "Code version of the UI-built Hakatex report (x_hakatex_*, x_greige_*), same technical model and field names. "
                    "tama_mst_stock gives the receipt grades and tama_mst_qc the QC quantities (Impact modules).",

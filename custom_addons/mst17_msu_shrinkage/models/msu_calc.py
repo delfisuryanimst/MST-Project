@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 from odoo.addons.mst17_hakatex_shrinkage.models.shrinkage_calc import (
-    GRADES, RECEIPT_STATUS, TOLERANCE, YARD, ShrinkageCalc, is_admin_note, is_receipt, move_grades, refs)
+    GRADES, RECEIPT_STATUS, TOLERANCE, YARD, ShrinkageCalc, is_admin_note, move_grades)
 
 VENDOR_REF = "V00619"  # MSU, on the contact
 A_GRADES = ("qty_a1", "qty_a0", "qty_as", "qty_a2")
@@ -37,44 +37,6 @@ class MsuCalc(ShrinkageCalc):
             number[line.order_id.id] += 1
             rows.append(self._row(line, number[line.order_id.id]))
         return rows
-
-    def _load_admin_returns(self):
-        """An admin return of only some rolls cuts those rolls; the rest of the receipt stays."""
-        super()._load_admin_returns()
-        received, back = defaultdict(float), defaultdict(float)
-        for move in self.moves:
-            p = move.picking_id
-            if is_receipt(p):
-                received[p.name.upper(), move.product_id.id] += move.quantity
-            elif is_admin_note(p):
-                for name in refs(p.origin, "WH/IN/"):
-                    back[name, move.product_id.id] += move.quantity if move.state == "done" else move.product_uom_qty
-        self.partial = {key for key, qty in back.items() if TOLERANCE < qty < received[key] - TOLERANCE}
-        if not self.partial:
-            return
-        self.admin_qty = defaultdict(float)
-        for move in self.moves.filtered(lambda m: m.picking_id.id in self.admin):
-            p, partial = move.picking_id, self._is_partial(move)
-            if is_receipt(p):
-                if partial:
-                    self.admin_lots -= self._lots(move)
-            elif is_admin_note(p) or not partial:
-                if move.state == "done":
-                    self.admin_qty[self.line_of[move.purchase_line_id.id]] += move.quantity
-        for move in self.moves.filtered(lambda m: not is_receipt(m.picking_id) and is_admin_note(m.picking_id)):
-            self.admin_lots |= self._lots(move)
-
-    def _is_partial(self, move):
-        p = move.picking_id
-        names = [p.name.upper()] if is_receipt(p) else refs(p.origin, "WH/IN/")
-        return any((name, move.product_id.id) in self.partial for name in names)
-
-    def _lots(self, move):
-        names = (ml.lot_id.name or ml.lot_name for ml in move.move_line_ids)
-        return {name.strip().upper() for name in names if name}
-
-    def _is_admin_move(self, move):
-        return not self._is_partial(move) and super()._is_admin_move(move)
 
     def _yards(self, uom):
         """Yards in one unit; 1 for a unit that is not a length."""

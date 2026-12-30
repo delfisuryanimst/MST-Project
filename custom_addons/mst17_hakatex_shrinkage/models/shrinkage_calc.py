@@ -1,4 +1,4 @@
-"""Hakatex shrinkage: one row per PO + product. Rules follow the Accounting sheet "Susut Hakatex" and FDD R-05."""
+"""Hakatex shrinkage: one row per PO + product. Rules: FDD Susut Hakatex v4, 10 Dec 2026."""
 import re
 from collections import defaultdict
 
@@ -22,6 +22,11 @@ def is_admin_note(picking):
 
 def is_receipt(picking):
     return 'WH/IN' in (picking.name or '').upper()
+
+
+def move_lots(move):
+    names = (ml.lot_id.name or ml.lot_name for ml in move.move_line_ids)
+    return {name.strip().upper() for name in names if name}
 
 
 def product_info(product):
@@ -61,10 +66,10 @@ class ShrinkageCalc:
         number, shown, rows = defaultdict(int), set(), []
         for line in self.lines:
             number[line.order_id.id] += 1
-            # Greige sent and invoices belong to the group: show them once per PO.
-            key = (self.group_of[line.id], line.order_id.id)
-            rows.append(self._row(line, number[line.order_id.id], key not in shown))
-            shown.add(key)
+            # Greige sent and invoices belong to the group: only on its first line, so the column can be added up.
+            group = self.group_of[line.id]
+            rows.append(self._row(line, number[line.order_id.id], group not in shown))
+            shown.add(group)
         return rows
 
     # ---- loading
@@ -101,7 +106,8 @@ class ShrinkageCalc:
                 self.returned[line].append(move)
 
     def _load_admin_returns(self):
-        """'RETUR ADMIN' in the note: paper returns. The return, its receipt and the other returns of that receipt are left out."""
+        """'RETUR ADMIN' in the note: paper returns. The return, its receipt and the other returns of that receipt are left out.
+        When only some rolls of a product went back, those rolls are cut and the rest of the receipt stays."""
         pickings = self.moves.picking_id
         receipts, self.admin = set(), set()
         for p in pickings.filtered(is_admin_note):
@@ -112,36 +118,57 @@ class ShrinkageCalc:
         for p in pickings:
             if (p.name or '').upper() in receipts or receipts.intersection(refs(p.origin, 'WH/IN/')):
                 self.admin.add(p.id)
-        self.admin_products, self.admin_qty = defaultdict(set), defaultdict(float)
-        for move in self.moves:
-            p = move.picking_id
-            if p.id in self.admin and not is_receipt(p):
-                for name in refs(p.origin, 'WH/IN/'):
-                    self.admin_products[name].add(move.product_id.id)
+        admin_moves = self.moves.filtered(lambda m: m.picking_id.id in self.admin)
+        self.admin_products, received, back = defaultdict(set), defaultdict(float), defaultdict(float)
+        for move in admin_moves:
+            p, product = move.picking_id, move.product_id.id
+            if is_receipt(p):
+                received[p.name.upper(), product] += move.quantity
+                continue
+            for name in refs(p.origin, 'WH/IN/'):
+                self.admin_products[name].add(product)
+                if is_admin_note(p):
+                    back[name, product] += move.quantity if move.state == 'done' else move.product_uom_qty
+        self.partial = {key for key, qty in back.items() if TOLERANCE < qty < received[key] - TOLERANCE}
+        self.admin_qty, self.admin_lots = defaultdict(float), set()
+        for move in admin_moves:
+            if is_receipt(move.picking_id):
+                if self._is_admin_move(move):
+                    self.admin_lots |= move_lots(move)
+            elif is_admin_note(move.picking_id) or not self._is_partial(move):
                 if move.state == 'done':
                     self.admin_qty[self.line_of[move.purchase_line_id.id]] += move.quantity
-        self.admin_lots = set()
-        for p in pickings.filtered(lambda p: p.id in self.admin and is_receipt(p)):
-            products = self.admin_products.get(p.name.upper())
-            for ml in p.move_line_ids:
-                name = ml.lot_id.name or ml.lot_name
-                if name and (not products or ml.product_id.id in products):
-                    self.admin_lots.add(name.strip().upper())
+                if self._is_partial(move):
+                    self.admin_lots |= move_lots(move)
+
+    def _is_partial(self, move):
+        p = move.picking_id
+        names = [p.name.upper()] if is_receipt(p) else refs(p.origin, 'WH/IN/')
+        return any((name, move.product_id.id) in self.partial for name in names)
 
     def _is_admin_move(self, move):
         p = move.picking_id
-        if p.id not in self.admin:
+        if p.id not in self.admin or self._is_partial(move):
             return False
         products = is_receipt(p) and self.admin_products.get(p.name.upper())
         return not products or move.product_id.id in products
 
     def _load_qc(self):
-        """QC per product, only from WH/QCP and with a yard counter. Shared by all PO lines of the product."""
+        """QC per product, only from WH/QCP and with a yard counter. Shared by all PO lines of the product.
+        QC done before the roll went back to the vendor is left out; QC after it came in again counts."""
+        went_back = {}  # (product, lot): last return date
+        for move in self.moves:
+            if move.state == 'done' and move.location_dest_id.usage == 'supplier':
+                for lot in move_lots(move):
+                    key, date = (move.product_id.id, lot), move.picking_id.date_done or move.date
+                    went_back[key] = max(date, went_back.get(key, date))
         self.qc = defaultdict(lambda: dict.fromkeys(('test', 'counter', 'pass', 'down', 'bs', 'difference'), 0.0))
         Check = self.env['sh.quality.check.line']
         for q in Check.search([('product_id', 'in', self.lines.product_id.ids), ('picking_id.name', 'ilike', 'WH/QCP'),
                                ('yard_counter_qty', '!=', 0)]):
-            if (q.lot_name or '').strip().upper() in self.admin_lots:
+            lot = (q.lot_name or '').strip().upper()
+            back = went_back.get((q.product_id.id, lot))
+            if (q.picking_id.date_done or q.create_date) <= back if back else lot in self.admin_lots:
                 continue
             total = self.qc[q.product_id.id]
             total['test'] += q.qty_to_test

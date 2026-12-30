@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <menuitem id="menu_shrinkage_report" name="Shrinkage Report" parent="purchase.purchase_report_main" sequence="50"
-              groups="purchase.group_purchase_user,stock.group_stock_user"/>
-    <menuitem id="menu_shrinkage" name="Shrinkage" parent="menu_shrinkage_report" action="action_open_shrinkage" sequence="1"/>
+    <!-- Not under Purchase > Reporting: only the Purchase Administrator sees that menu. -->
+    <menuitem id="menu_shrinkage_report" name="Hakatex Shrinkage" parent="purchase.menu_procurement_management" sequence="59"/>
+    <menuitem id="menu_shrinkage" name="Shrinkage Report" parent="menu_shrinkage_report" action="action_open_shrinkage" sequence="1"/>
     <menuitem id="menu_greige_bgrade" name="Greige B Grade" parent="menu_shrinkage_report" action="action_open_bgrade" sequence="2"/>
     <menuitem id="menu_greige_manual" name="Greige Usage Manual" parent="menu_shrinkage_report" action="action_open_manual" sequence="3"/>
+
+    <!-- Same screens for PPIC and QC, who work in Inventory. -->
+    <menuitem id="menu_shrinkage_stock" name="Hakatex Shrinkage" parent="stock.menu_stock_warehouse_mgmt" sequence="59" groups="stock.group_stock_user"/>
+    <menuitem id="menu_shrinkage_stock_report" name="Shrinkage Report" parent="menu_shrinkage_stock" action="action_open_shrinkage" sequence="1"/>
+    <menuitem id="menu_shrinkage_stock_bgrade" name="Greige B Grade" parent="menu_shrinkage_stock" action="action_open_bgrade" sequence="2"/>
+    <menuitem id="menu_shrinkage_stock_manual" name="Greige Usage Manual" parent="menu_shrinkage_stock" action="action_open_manual" sequence="3"/>
 </odoo>
