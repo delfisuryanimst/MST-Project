@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PPIC gets this group next to Inventory / User. Purchase users have it by default. -->
+    <record id="group_msu_input" model="res.groups">
+        <field name="name">MST: MSU Greige Input</field>
+        <field name="comment">Fill in the greige usage and greige B grade of MSU purchase orders.</field>
+    </record>
+    <record id="purchase.group_purchase_user" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_msu_input'))]"/>
+    </record>
+</odoo>

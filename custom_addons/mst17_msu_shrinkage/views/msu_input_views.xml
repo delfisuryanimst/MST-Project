@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="msu_greige_usage_view_tree" model="ir.ui.view">
+        <field name="name">mst.msu.greige.usage.tree</field>
+        <field name="model">mst.msu.greige.usage</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="order_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="qty"/>
+                <field name="uom"/>
+                <field name="note"/>
+                <field name="write_uid" string="Updated by" optional="hide"/>
+                <field name="write_date" string="Updated on" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="msu_greige_bgrade_view_tree" model="ir.ui.view">
+        <field name="name">mst.msu.greige.bgrade.tree</field>
+        <field name="model">mst.msu.greige.bgrade</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="order_product_ids" column_invisible="1"/>
+                <field name="order_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="qty" sum="Total"/>
+                <field name="note"/>
+                <field name="write_uid" string="Updated by" optional="hide"/>
+                <field name="write_date" string="Updated on" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="msu_greige_bgrade_view_search" model="ir.ui.view">
+        <field name="name">mst.msu.greige.bgrade.search</field>
+        <field name="model">mst.msu.greige.bgrade</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="order_id"/>
+                <field name="product_id"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="msu_greige_usage_view_search" model="ir.ui.view">
+        <field name="name">mst.msu.greige.usage.search</field>
+        <field name="model">mst.msu.greige.usage</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="order_id"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_msu_greige_usage" model="ir.actions.act_window">
+        <field name="name">MSU Greige Usage</field>
+        <field name="res_model">mst.msu.greige.usage</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Fill in the greige used per MSU purchase order</p>
+            <p>Several lines for one purchase order are added up. Yards are turned into meters.</p>
+        </field>
+    </record>
+
+    <record id="action_msu_greige_bgrade" model="ir.actions.act_window">
+        <field name="name">MSU Greige B Grade</field>
+        <field name="res_model">mst.msu.greige.bgrade</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Fill in the greige B grade per MSU purchase order and product</p>
+        </field>
+    </record>
+</odoo>

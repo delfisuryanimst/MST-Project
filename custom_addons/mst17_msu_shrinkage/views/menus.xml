@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Not under Purchase > Reporting: only the Purchase Administrator sees that menu. -->
+    <menuitem id="menu_msu_purchase" name="MSU Shrinkage" parent="purchase.menu_procurement_management" sequence="60"/>
+    <menuitem id="menu_msu_purchase_report" name="Shrinkage Report" parent="menu_msu_purchase" action="action_open_msu_shrinkage" sequence="1"/>
+    <menuitem id="menu_msu_purchase_usage" name="Greige Usage" parent="menu_msu_purchase" action="action_msu_greige_usage" sequence="2"/>
+    <menuitem id="menu_msu_purchase_bgrade" name="Greige B Grade" parent="menu_msu_purchase" action="action_msu_greige_bgrade" sequence="3"/>
+
+    <!-- Same screens for PPIC and QC, who work in Inventory. -->
+    <menuitem id="menu_msu_stock" name="MSU Shrinkage" parent="stock.menu_stock_warehouse_mgmt" sequence="60" groups="stock.group_stock_user"/>
+    <menuitem id="menu_msu_stock_report" name="Shrinkage Report" parent="menu_msu_stock" action="action_open_msu_shrinkage" sequence="1"/>
+    <menuitem id="menu_msu_stock_usage" name="Greige Usage" parent="menu_msu_stock" action="action_msu_greige_usage" sequence="2"/>
+    <menuitem id="menu_msu_stock_bgrade" name="Greige B Grade" parent="menu_msu_stock" action="action_msu_greige_bgrade" sequence="3"/>
+</odoo>

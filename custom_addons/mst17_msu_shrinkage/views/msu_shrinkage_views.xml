@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="msu_shrinkage_view_tree" model="ir.ui.view">
+        <field name="name">mst.msu.shrinkage.tree</field>
+        <field name="model">mst.msu.shrinkage</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" decoration-danger="grade_check == 'not_valid'">
+                <field name="order_id"/>
+                <field name="date_order" optional="hide"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="partner_ref" optional="hide"/>
+                <field name="line_no" optional="show"/>
+                <field name="product_id"/>
+                <field name="tags" optional="hide"/>
+                <field name="demand" sum="Total"/>
+                <field name="greige_qty" sum="Total"/>
+                <field name="greige_usage" optional="hide"/>
+                <field name="reference" optional="show"/>
+                <field name="source_location" optional="hide"/>
+                <field name="status" optional="hide"/>
+                <field name="date_done" optional="hide"/>
+                <field name="qty_a1" sum="Total" optional="hide"/>
+                <field name="qty_a" sum="Total" optional="hide"/>
+                <field name="qty_a2" sum="Total" optional="hide"/>
+                <field name="qty_b" sum="Total" optional="hide"/>
+                <field name="qty_bs" sum="Total" optional="hide"/>
+                <field name="qty_finish" sum="Total" optional="show"/>
+                <field name="qty_to_test" sum="Total" optional="hide"/>
+                <field name="yard_counter" sum="Total" optional="hide"/>
+                <field name="qty_pass" sum="Total" optional="hide"/>
+                <field name="qty_down" sum="Total" optional="hide"/>
+                <field name="qc_bs" sum="Total" optional="hide"/>
+                <field name="difference" sum="Total" optional="hide"/>
+                <field name="total_a" sum="Total"/>
+                <field name="total_b_greige" sum="Total"/>
+                <field name="total_b_finish" sum="Total"/>
+                <field name="total_bs" sum="Total"/>
+                <field name="total_finish" sum="Total"/>
+                <field name="loss_pct"/>
+                <field name="b_bs_makloon_pct" optional="show"/>
+                <field name="b_bs_mst_pct" optional="show"/>
+                <field name="b_greige_pct" optional="show"/>
+                <field name="remarks" optional="show"/>
+                <field name="qty_return" sum="Total" optional="show"/>
+                <field name="qty_admin_return" sum="Total" optional="hide"/>
+                <field name="grade_check" widget="badge" decoration-success="grade_check == 'valid'" decoration-danger="grade_check == 'not_valid'"/>
+                <field name="receipt_status" optional="show"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="msu_shrinkage_view_pivot" model="ir.ui.view">
+        <field name="name">mst.msu.shrinkage.pivot</field>
+        <field name="model">mst.msu.shrinkage</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="date_order" interval="month" type="row"/>
+                <field name="greige_qty" type="measure"/>
+                <field name="total_finish" type="measure"/>
+                <field name="total_a" type="measure"/>
+                <field name="total_b_finish" type="measure"/>
+                <field name="total_bs" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="msu_shrinkage_view_search" model="ir.ui.view">
+        <field name="name">mst.msu.shrinkage.search</field>
+        <field name="model">mst.msu.shrinkage</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="order_id"/>
+                <field name="product_id"/>
+                <field name="tags"/>
+                <field name="reference"/>
+                <filter name="valid" string="Grade Valid" domain="[('grade_check', '=', 'valid')]"/>
+                <filter name="not_valid" string="Grade Not Valid" domain="[('grade_check', '=', 'not_valid')]"/>
+                <filter name="no_receipt" string="No Receipt" domain="[('grade_check', '=', 'no_receipt')]"/>
+                <separator/>
+                <filter name="no_greige" string="Greige Usage Missing" domain="[('greige_usage', '=', 0)]"/>
+                <filter name="returns" string="Has Returns" domain="['|', ('qty_return', '!=', 0), ('qty_admin_return', '!=', 0)]"/>
+                <separator/>
+                <filter name="date" string="PO Date" date="date_order"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_order" string="Source Document" context="{'group_by': 'order_id'}"/>
+                    <filter name="group_product" string="Product" context="{'group_by': 'product_id'}"/>
+                    <filter name="group_check" string="Grade Check" context="{'group_by': 'grade_check'}"/>
+                    <filter name="group_status" string="PO Status" context="{'group_by': 'receipt_status'}"/>
+                    <filter name="group_month" string="PO Month" context="{'group_by': 'date_order:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_msu_shrinkage" model="ir.actions.act_window">
+        <field name="name">MSU Shrinkage</field>
+        <field name="res_model">mst.msu.shrinkage</field>
+        <field name="view_mode">tree,pivot</field>
+    </record>
+
+    <!-- The menu refreshes the report first. -->
+    <record id="action_open_msu_shrinkage" model="ir.actions.server">
+        <field name="name">MSU Shrinkage - Open</field>
+        <field name="model_id" ref="model_mst_msu_shrinkage"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open()</field>
+    </record>
+</odoo>
