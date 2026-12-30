@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Export template (Action > Export), columns in CAB 3 order: report header first, then the table.
+         A column can only be listed once: the export dialog uses the field name as key.
+         noupdate: users may change the template, and an upgrade would add the lines again. -->
+    <data noupdate="1">
+        <record id="export_inspect_customer" model="ir.exports">
+            <field name="name">Laporan Inspect Customer</field>
+            <field name="resource">sh.quality.check.line</field>
+            <field name="export_fields" eval="[(0, 0, {'name': name}) for name in (
+                'check_date', 'partner_id', 'product_id/default_code', 'product_id/name', 'lot_id/purchase_ids_char',
+                'qc_users_id', 'description',
+                'x_no_pcs', 'yard_counter_qty', 'x_lot_no', 'lebar_inch', 'detail_ids/yard_ke', 'detail_ids/no_cacat',
+                'detail_ids/nilai_poin', 'akumulasi_poin', 'nilai_grading', 'detail_ids/remarks')]"/>
+        </record>
+    </data>
+</odoo>

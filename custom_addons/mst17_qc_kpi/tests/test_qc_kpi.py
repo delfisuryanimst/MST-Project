@@ -1,9 +1,13 @@
+import io
+import json
 from datetime import timedelta
 
-from odoo import fields
+from openpyxl import load_workbook
+
+from odoo import fields, http
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import new_test_user, tagged
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import HttpCase, TransactionCase
 
 
 @tagged('post_install', '-at_install')
@@ -203,3 +207,38 @@ class TestQcKpi(TransactionCase):
             'mst17_qc_kpi.report_inspect_customer', line.ids, data=action['data'])[0].decode()
         self.assertIn('Customer KPI', html)
         self.assertIn('LAPORAN INSPECTING KAIN', html)
+
+
+@tagged('post_install', '-at_install')
+class TestQcKpiExport(HttpCase):
+
+    def test_export_template(self):
+        """The template opens in the export dialog and gives one Excel row per defect, in CAB 3 order."""
+        product = self.env['product.product'].create({'name': 'KPI Export', 'default_code': 'KX1', 'tracking': 'lot'})
+        lot = self.env['stock.lot'].create({'name': 'P0001.01.003.007.10000', 'product_id': product.id})
+        line = self.env['sh.quality.check.line'].create({
+            'name': 'QC X', 'product_id': product.id, 'lot_id': lot.id, 'x_roll_type': 'rp', 'yard_counter_qty': 100,
+            'lebar_inch': 58, 'akumulasi_poin': 5, 'nilai_grading': 3.1, 'detail_ids': [
+                (0, 0, {'yard_ke': 10, 'no_cacat': 1, 'nilai_poin': 2, 'remarks': 'Bolong'}),
+                (0, 0, {'yard_ke': 40, 'no_cacat': 4, 'nilai_poin': 3, 'remarks': 'Kotor'})]})
+        template = self.env.ref('mst17_qc_kpi.export_inspect_customer')
+        new_test_user(self.env, 'kpi_export', groups=(
+            'base.group_user,base.group_allow_export,stock.group_stock_user,mst17_qc_kpi.group_qc_manager'))
+        self.authenticate('kpi_export', 'kpi_export')
+        columns = self.url_open('/web/export/namelist', data=json.dumps({'params': {
+            'model': line._name, 'export_id': template.id}}), headers={'Content-Type': 'application/json'}).json()['result']
+        names = [c['name'] for c in columns]
+        self.assertEqual(len(names), len(set(names)))
+        expected = template.export_fields.mapped('name')
+        if 'purchase_ids_char' not in lot._fields:  # field of the Impact module
+            expected.remove('lot_id/purchase_ids_char')
+        self.assertEqual(names, expected)
+
+        response = self.url_open('/web/export/xlsx', data={'csrf_token': http.Request.csrf_token(self), 'data': json.dumps({
+            'model': line._name, 'ids': line.ids, 'domain': [], 'fields': columns, 'import_compat': False, 'groupby': []})})
+        response.raise_for_status()
+        rows = [list(r) for r in load_workbook(io.BytesIO(response.content)).active.iter_rows(values_only=True)]
+        table = names.index('x_no_pcs')
+        self.assertEqual([[str(v) if v else '' for v in r[table:]] for r in rows[1:]], [
+            ['7', '100', '3', '58', '10', '1', '2', '5', '3.1', 'Bolong'],
+            ['', '', '', '', '40', '4', '3', '', '', 'Kotor']])
