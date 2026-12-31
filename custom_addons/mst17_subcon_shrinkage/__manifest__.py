@@ -1,6 +1,6 @@
 {
     "name": "MST Subcon Shrinkage",
-    "version": "17.0.1.0.0",
+    "version": "17.0.1.0.1",
     "summary": "Shrinkage per subcontracting line: raw material used, finish received per grade, QC result and returns",
     "description": "FDD Susut Subcon v2, 10 Dec 2026. "
                    "R-04 (no Validate while the grades do not add up) is in mst17_grade_check.",

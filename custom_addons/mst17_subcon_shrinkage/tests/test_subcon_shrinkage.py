@@ -241,8 +241,12 @@ class TestSubconShrinkage(TransactionCase):
         ppic = new_test_user(self.env, "subcon_ppic", groups="stock.group_stock_user,mst17_subcon_shrinkage.group_subcon_input")
         buyer = new_test_user(self.env, "subcon_buyer", groups="purchase.group_purchase_user")
         vals = {"subcon_id": subcon.id, "product_id": self.red.id, "qty": 5}
+        menu = self.env.ref("mst17_subcon_shrinkage.action_open_subcon_shrinkage")
         for user in (stock, ppic, buyer):
             self.assertEqual(self.Report.with_user(user).action_open()["res_model"], "mst.subcon.shrinkage")
+            self.assertEqual(menu.with_user(user).run()["res_model"], "mst.subcon.shrinkage")
+        with self.assertRaises(AccessError):
+            menu.with_user(new_test_user(self.env, "subcon_none", groups="base.group_user")).run()
             self.Report.with_user(user).search_read([("source", "=", subcon.name)], ["product_id", "total_finish", "odoo_loss"])
         for user in (ppic, buyer):
             self.env["mst.subcon.greige.bgrade"].with_user(user).create(vals)

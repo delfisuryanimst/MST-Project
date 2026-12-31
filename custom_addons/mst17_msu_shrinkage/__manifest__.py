@@ -1,6 +1,6 @@
 {
     "name": "MST MSU Shrinkage",
-    "version": "17.0.1.1.0",
+    "version": "17.0.1.1.1",
     "summary": "Shrinkage per MSU PO line: greige used, finish received per grade, QC result and returns",
     "description": "FDD Susut MSU, 10 Dec 2026. The calculation extends mst17_hakatex_shrinkage. "
                    "R-04 (no Validate while the grades do not add up) is in mst17_grade_check.",

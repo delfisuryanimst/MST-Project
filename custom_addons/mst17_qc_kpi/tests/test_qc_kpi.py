@@ -6,7 +6,7 @@ from openpyxl import load_workbook
 from lxml.html import fromstring
 
 from odoo import fields, http
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 from odoo.tests.common import HttpCase, TransactionCase
 
@@ -196,6 +196,12 @@ class TestQcKpi(TransactionCase):
         after = self.Kpi.search_read([('x_user_id', '=', self.inspector.id)], ['x_periode', 'x_roll', 'x_qty'], order='x_periode')
         strip = lambda rows: [(r['x_periode'], r['x_roll'], r['x_qty']) for r in rows]
         self.assertEqual(strip(before), strip(after))
+
+    def test_12b_recalculate_menu_rights(self):
+        menu = self.env.ref('mst17_qc_kpi.action_recalculate_kpi')
+        self.assertEqual(menu.with_user(self.manager).run()['tag'], 'display_notification')
+        with self.assertRaises(AccessError):
+            menu.with_user(self.inspector).run()
 
     def test_13_print_customer(self):
         line = self._line()

@@ -112,11 +112,12 @@
         <field name="view_mode">tree,pivot</field>
     </record>
 
-    <!-- The menu refreshes the report first. -->
+    <!-- The menu refreshes the report first. Without groups Odoo asks for write access on the model. -->
     <record id="action_open_subcon_shrinkage" model="ir.actions.server">
         <field name="name">Subcon Shrinkage - Open</field>
         <field name="model_id" ref="model_mst_subcon_shrinkage"/>
         <field name="state">code</field>
+        <field name="groups_id" eval="[(4, ref('purchase.group_purchase_user')), (4, ref('stock.group_stock_user'))]"/>
         <field name="code">action = model.action_open()</field>
     </record>
 </odoo>

@@ -218,8 +218,10 @@ class TestMsuShrinkage(TransactionCase):
         buyer = user("msu_buyer", "purchase.group_purchase_user")
         ppic = user("msu_ppic", "stock.group_stock_user,mst17_msu_shrinkage.group_msu_input")
         stock = user("msu_stock", "stock.group_stock_user")
+        menu = self.env.ref("mst17_msu_shrinkage.action_open_msu_shrinkage")
         for reader in (buyer, ppic, stock):
             self.assertEqual(self.Report.with_user(reader).action_open()["res_model"], "mst.msu.shrinkage")
+            self.assertEqual(menu.with_user(reader).run()["res_model"], "mst.msu.shrinkage")
             self.assertTrue(self.Report.with_user(reader).search_read([("order_id", "=", po.id)]))
         Usage = self.env["mst.msu.greige.usage"]
         for writer in (buyer, ppic):
@@ -228,5 +230,8 @@ class TestMsuShrinkage(TransactionCase):
             Usage.with_user(stock).create({"order_id": po.id, "qty": 1})
         with self.assertRaises(AccessError):
             self.Report.with_user(buyer).search([], limit=1).write({"greige_qty": 1})
+        nobody = user("msu_none", "base.group_user")
         with self.assertRaises(AccessError):
-            self.Report.with_user(user("msu_none", "base.group_user")).action_open()
+            self.Report.with_user(nobody).action_open()
+        with self.assertRaises(AccessError):
+            menu.with_user(nobody).run()

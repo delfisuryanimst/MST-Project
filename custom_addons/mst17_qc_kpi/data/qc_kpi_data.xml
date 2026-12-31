@@ -11,10 +11,12 @@
         <field name="numbercall">-1</field>
     </record>
 
+    <!-- Without groups Odoo asks for write access on the model. -->
     <record id="action_recalculate_kpi" model="ir.actions.server">
         <field name="name">QC Recalculate KPI</field>
         <field name="model_id" ref="model_x_qc_roll_kpi"/>
         <field name="state">code</field>
+        <field name="groups_id" eval="[(4, ref('group_qc_manager'))]"/>
         <field name="code">action = model.action_x_recalculate()</field>
     </record>
 </odoo>
