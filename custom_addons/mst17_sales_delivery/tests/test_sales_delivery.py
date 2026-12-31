@@ -287,3 +287,16 @@ class TestSalesDelivery(TransactionCase):
         content = self.engine._xlsx(data, [("Periode", data["label"])])
         sheets = zipfile.ZipFile(io.BytesIO(content)).namelist()
         self.assertEqual(len([s for s in sheets if s.startswith("xl/worksheets/sheet")]), 8)
+
+    # ---------------------------------------------------------------- menu
+    def test_menu_visible(self):
+        """R-11: Sales and PPIC reach the report, so every parent menu must be open to them too."""
+        self.env.ref("sale.sale_menu_root").active = True  # sale alone keeps the app hidden
+        menu = self.env.ref("mst17_sales_delivery.menu_sales_delivery_report")
+        path = {int(menu_id) for menu_id in menu.parent_path.strip("/").split("/")}
+        for user in (self.own, self.lead, self.ppic):
+            self.assertLessEqual(path, set(menu.with_user(user)._visible_menu_ids()), user.login)
+            action = self.env.ref("mst17_sales_delivery.action_sales_delivery_report").with_user(user).run()
+            self.assertEqual(action["res_model"], "sales.delivery.report")
+        self.other.groups_id = self.env.ref("base.group_user")
+        self.assertNotIn(menu.id, menu.with_user(self.other)._visible_menu_ids())

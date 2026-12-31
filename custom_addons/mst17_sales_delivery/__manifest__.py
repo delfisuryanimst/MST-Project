@@ -1,6 +1,6 @@
 {
     "name": "MST Data Pengiriman",
-    "version": "17.0.1.1.0",
+    "version": "17.0.1.1.1",
     "summary": "Delivered quantity per salesperson, team, customer and product (Bruto / Netto), with Excel export",
     "category": "Sales",
     "author": "Delf",
