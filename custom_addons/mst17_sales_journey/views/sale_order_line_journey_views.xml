@@ -35,6 +35,12 @@
                 <field name="journey_shared" optional="show"/>
                 <field name="journey_delivery_date" widget="date" decoration-danger="journey_overdue"/>
                 <field name="journey_overdue" column_invisible="1"/>
+                <field name="journey_dispatch_state" widget="badge" optional="show"
+                       decoration-success="journey_dispatch_state == 'full'"
+                       decoration-info="journey_dispatch_state == 'partial'"
+                       decoration-warning="journey_dispatch_state == 'none' and journey_conclusion == 'ready'"/>
+                <field name="journey_dispatch_date" optional="show"/>
+                <field name="journey_dispatch_qty" optional="hide" sum="Total"/>
                 <field name="journey_invoice_state" widget="badge"/>
                 <field name="journey_updated" optional="hide"/>
             </tree>
@@ -56,6 +62,8 @@
                 <field name="journey_shared"/>
                 <field name="journey_overdue"/>
                 <field name="journey_delivery_date"/>
+                <field name="journey_dispatch_state"/>
+                <field name="journey_dispatch_date"/>
                 <templates>
                     <t t-name="kanban-box">
                         <div class="oe_kanban_card position-relative">
@@ -113,6 +121,10 @@
                                       t-attf-class="#{record.journey_qc_warning.raw_value ? 'text-danger fw-bold' : 'text-muted'}">
                                     <i class="fa fa-clock-o me-1" title="Umur QC" role="img"/>QC <field name="journey_qc_age"/> hari
                                 </span>
+                                <span t-if="record.journey_dispatch_state.raw_value" class="text-muted">
+                                    <i class="fa fa-paper-plane-o me-1" title="Dispatch" role="img"/>Dispatch: <field name="journey_dispatch_state"/>
+                                    <t t-if="record.journey_dispatch_date.raw_value"> · <field name="journey_dispatch_date"/></t>
+                                </span>
                                 <span class="text-muted">
                                     <i class="fa fa-file-text-o me-1" title="Invoice" role="img"/><field name="journey_invoice_state"/>
                                 </span>
@@ -146,9 +158,15 @@
                         domain="[('journey_shared', '=', True)]"/>
                 <filter name="booking_expiring" string="Booking hampir habis"
                         domain="[('journey_booking_expiring', '=', True)]"/>
+                <separator/>
+                <filter name="ready_not_dispatched" string="Siap, belum di-dispatch"
+                        domain="[('journey_conclusion', '=', 'ready'), ('journey_dispatch_state', 'in', ('none', 'partial'))]"/>
+                <filter name="dispatched" string="Sudah di-dispatch"
+                        domain="[('journey_dispatch_state', 'in', ('partial', 'full'))]"/>
                 <group expand="0" string="Group By">
                     <filter name="group_stage" string="Tahap sekarang" context="{'group_by': 'journey_stage'}"/>
                     <filter name="group_conclusion" string="Kesimpulan" context="{'group_by': 'journey_conclusion'}"/>
+                    <filter name="group_dispatch" string="Dispatch" context="{'group_by': 'journey_dispatch_state'}"/>
                     <filter name="group_salesman" string="Salesperson" context="{'group_by': 'salesman_id'}"/>
                     <filter name="group_team" string="Sales Team" context="{'group_by': 'journey_team_id'}"/>
                     <filter name="group_customer" string="Customer" context="{'group_by': 'order_partner_id'}"/>

@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.osv import expression
-from odoo.tools import split_every
+from odoo.tools import float_compare, split_every
 
 # Texts follow the TSD (FDD R-01, R-03, Lampiran B).
 JOURNEY_STAGES = [
@@ -29,6 +29,12 @@ INVOICE_STATES = [
     ("none", "Belum diinvoice"),
     ("partial", "Sebagian diinvoice"),
     ("full", "Sudah diinvoice"),
+]
+
+DISPATCH_STATES = [
+    ("none", "Belum"),
+    ("partial", "Sebagian"),
+    ("full", "Sudah"),
 ]
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
@@ -59,6 +65,11 @@ class SaleOrderLine(models.Model):
     journey_overdue = fields.Boolean(string="Lewat Delivery Date", readonly=True,
                                      help="Delivery Date sudah lewat dan masih ada sisa kirim.")
     journey_invoice_state = fields.Selection(INVOICE_STATES, string="Status invoice", readonly=True)
+    # Filled only when mst17_dispatch is installed and the delivery uses it.
+    journey_dispatch_state = fields.Selection(DISPATCH_STATES, string="Dispatch", readonly=True)
+    journey_dispatch_qty = fields.Float(string="Qty di-dispatch", readonly=True, digits="Product Unit of Measure")
+    journey_dispatch_date = fields.Date(string="Tanggal dispatch", readonly=True,
+                                        help="Scheduled Date terdekat dari pengiriman yang sudah di-dispatch.")
     journey_updated = fields.Datetime(string="Diperbarui", readonly=True)
     # Not stored: depends on today, so it is worked out in the search (R-06).
     journey_booking_expiring = fields.Boolean(
@@ -157,6 +168,9 @@ class SaleOrderLine(models.Model):
             "journey_shared": data["shared"],
             "journey_overdue": data["overdue"],
             "journey_invoice_state": data["invoice"]["state"],
+            "journey_dispatch_state": data["dispatch"]["state"],
+            "journey_dispatch_qty": data["dispatch"]["qty"],
+            "journey_dispatch_date": data["dispatch"]["dates"][0]["date"] if data["dispatch"]["dates"] else False,
         }
 
     def _journey_has_changed(self, values):
@@ -269,6 +283,7 @@ class SaleOrderLine(models.Model):
             "stage": line._journey_stage(remaining, rack, qc_total, from_stock),
             "conclusion": conclusion,
             "short_qty": short_qty,
+            "dispatch": line._journey_dispatch(remaining if confirmed else 0.0, settings),
             "steps": line._journey_steps(purchase_lines, subcon_lines, from_stock,
                                          remaining, rack, qc_total, invoice),
         }
@@ -397,6 +412,31 @@ class SaleOrderLine(models.Model):
                 "warning": age > settings["qc_warning_days"],
             })
         return uom._compute_quantity(rack, self.product_uom), batches
+
+    def _journey_dispatch(self, remaining, settings):
+        """What the warehouse was already told to send (mst17_dispatch, when installed), per Scheduled Date.
+        No state when nothing is left to send or the delivery does not use Dispatch."""
+        result = {"state": False, "qty": 0.0, "rest": 0.0, "dates": []}
+        if remaining <= 0 or "x_status_kirim" not in self.env["stock.picking"]._fields:
+            return result
+        moves = self.move_ids.filtered(
+            lambda m: m.state not in ("draft", "done", "cancel") and m.location_dest_id.usage == "customer"
+            and m.picking_id.x_pakai_dispatch)
+        if not moves:
+            return result
+        by_date = defaultdict(float)
+        for move in moves.filtered(lambda m: m.picking_id.x_status_kirim == "perintah"):
+            day = fields.Date.context_today(self.with_context(tz=settings["tz"]), move.picking_id.scheduled_date)
+            by_date[day] += move.product_uom._compute_quantity(move.product_uom_qty, self.product_uom)
+        qty = sum(by_date.values())
+        missing = float_compare(qty, remaining, precision_rounding=self.product_uom.rounding) < 0
+        return {
+            "state": "none" if not by_date else "partial" if missing else "full",
+            "qty": qty,
+            "rest": remaining - qty if missing else 0.0,
+            "dates": [{"date": day.isoformat(), "qty": by_date[day], "late": day < settings["today"]}
+                      for day in sorted(by_date)],
+        }
 
     def _journey_invoice(self):
         invoice_lines = self.invoice_lines.filtered(

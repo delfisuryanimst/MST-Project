@@ -83,6 +83,17 @@ class SaleOrder(models.Model):
                 "sub": "sisa tagihan %s" % format_amount(self.env, invoice["residual"], currency),
             })
 
+        dispatch = data["dispatch"]
+        if dispatch["dates"]:
+            text = "Sudah di-dispatch: %s." % ", ".join("%s %s untuk %s%s" % (
+                _fmt(d["qty"]), uom, _day(d["date"]), " (lewat)" if d["late"] else "") for d in dispatch["dates"])
+            if dispatch["rest"] > 0:
+                text += " Sisa %s %s belum di-dispatch." % (_fmt(dispatch["rest"]), uom)
+            late = any(d["late"] for d in dispatch["dates"])
+            notes.append({"icon": "fa-truck", "color": "danger" if late else "info", "text": text})
+        elif dispatch["state"] == "none" and data["conclusion"] == "ready":
+            notes.append({"icon": "fa-truck", "color": "warning", "text": "Barang siap, tetapi belum di-dispatch."})
+
         if data["shared"]:
             notes.append({
                 "icon": "fa-info-circle",

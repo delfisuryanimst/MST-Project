@@ -132,6 +132,47 @@ class TestSalesJourney(TransactionCase):
         data = self._journey(order)
         self.assertEqual((data["rack"], data["conclusion"]), (0, "short"))
 
+    def test_dispatch(self):
+        """Shows what was dispatched and for when; the Delivery Date still decides if the line is late."""
+        if "x_perintah_kirim_wiz" not in self.env:
+            self.skipTest("mst17_dispatch is not installed")
+        self.env["stock.quant"]._update_available_quantity(self.stock_product, self.wh.lot_stock_id, 1000)
+        today = fields.Date.context_today(self.Line)
+        order = self._order(self.stock_product, 1000, commitment=fields.Datetime.now() - timedelta(days=3))
+        line = order.order_line
+
+        def dispatch(picking, days, qty=0):
+            picking.move_ids.x_qty_kirim = qty
+            self.env["x_perintah_kirim_wiz"].create({
+                "x_picking_id": picking.id, "x_tanggal": today + timedelta(days=days)}).action_x_process()
+
+        def stored():
+            line._journey_refresh()
+            return line.journey_dispatch_state, line.journey_dispatch_qty, line.journey_dispatch_date
+        self.assertEqual(stored(), ("none", 0, False))
+        self.assertIn("belum di-dispatch", order.journey_html)
+
+        first = order.picking_ids
+        dispatch(first, 5, 800)
+        self.assertEqual(stored(), ("partial", 800, today + timedelta(days=5)))
+        self.assertTrue(line.journey_overdue)
+        order.invalidate_recordset(["journey_html"])
+        self.assertIn("Sisa 200 yd belum di-dispatch", order.journey_html)
+        found = self.Line.search([("id", "=", line.id), ("journey_conclusion", "=", "ready"),
+                                  ("journey_dispatch_state", "in", ("none", "partial"))])
+        self.assertEqual(found, line)
+
+        dispatch(first, 2)
+        self.assertEqual(stored(), ("full", 1000, today + timedelta(days=2)))
+        data = self._journey(order)["dispatch"]
+        self.assertEqual([d["qty"] for d in data["dates"]], [200, 800])
+        self.assertTrue(line.journey_data)  # JSON for other readers
+
+        for picking in order.picking_ids:
+            picking.move_ids.write({"quantity": picking.move_ids.product_uom_qty, "picked": True})
+            picking._action_done()
+        self.assertEqual(stored(), (False, 0, False))
+
     def test_overdue(self):
         """Late from the day after the Delivery Date, in local time (WIB), also for a user without time zone."""
         self.env.user.tz = False
