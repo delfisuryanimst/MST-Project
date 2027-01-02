@@ -2,21 +2,42 @@ from collections import defaultdict
 
 from odoo import api, fields, models
 
+# Columns of the Booking Forecast list, in the same order and with the same titles.
+BOOKING_FORECAST = [
+    ("qty_available", "On Hand"),
+    ("incoming_qty", "Incoming"),
+    ("x_total_subcon_remaining", "Incoming-2 (subcon)"),
+    ("outgoing_qty", "Outgoing"),
+    ("x_qty_on_qc", "Stock on QC"),
+    ("reservation_count", "Booked"),
+    ("x_ready_to_sell", "Ready to Sell"),
+    ("x_virtual_available_2", "Forecasted-2"),
+]
+
 
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
 
-    free_stock_qty = fields.Float("Free Stock", compute="_compute_free_stock_qty", digits="Product Unit of Measure")
+    booking_forecast = fields.Json("Booking Forecast", compute="_compute_booking_forecast")
 
     @api.depends("product_id", "product_uom", "state", "warehouse_id", "display_qty_widget")
-    def _compute_free_stock_qty(self):
-        self.free_stock_qty = 0
-        quotation_lines = self.filtered(lambda l: l.state in ("draft", "sent") and l.display_qty_widget and l.warehouse_id)
+    def _compute_booking_forecast(self):
+        """ [{name, label, qty}] in the unit of the line. Free Stock is the one of the warehouse of the quotation,
+        the other numbers are all warehouses together, like the Booking Forecast list. """
+        self.booking_forecast = False
+        quotation_lines = self.filtered(lambda l: l.state in ("draft", "sent") and l.display_qty_widget)
         for warehouse, lines in quotation_lines.grouped("warehouse_id").items():
-            free_stock = self._get_free_stock(warehouse, lines.product_id)
+            free_stock = self._get_free_stock(warehouse, lines.product_id) if warehouse else {}
             for line in lines:
-                line.free_stock_qty = line.product_id.uom_id._compute_quantity(
-                    free_stock[line.product_id.id], line.product_uom, rounding_method="DOWN")
+                product = line.product_id
+                numbers = [(name, label, product[name], "HALF-UP") for name, label in BOOKING_FORECAST]
+                if warehouse:
+                    numbers.append(("free_stock", "Free Stock", free_stock[product.id], "DOWN"))
+                line.booking_forecast = [
+                    {"name": name, "label": label,
+                     "qty": product.uom_id._compute_quantity(qty, line.product_uom, rounding_method=rounding)}
+                    for name, label, qty, rounding in numbers
+                ]
 
     @api.model
     def _get_free_stock(self, warehouse, products):

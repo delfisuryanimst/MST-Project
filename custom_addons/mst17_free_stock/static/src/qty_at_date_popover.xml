@@ -1,11 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-inherit="sale_stock.QtyAtDatePopover" t-inherit-mode="extension">
-        <xpath expr="//tbody/t[1]" position="inside">
-            <tr>
-                <td><strong>Free Stock</strong><br/><small>Not promised to any confirmed order</small></td>
-                <td class="text-end"><b t-out="props.record.data.free_stock_qty"/> <t t-out="props.record.data.product_uom[1]"/></td>
-            </tr>
+        <xpath expr="//table" position="after">
+            <div t-if="props.record.data.booking_forecast" class="o_booking_forecast border-top pt-2">
+                <h6>Booking Forecast</h6>
+                <table class="table table-borderless table-sm mb-1">
+                    <tbody>
+                        <tr t-foreach="props.record.data.booking_forecast" t-as="row" t-key="row.name"
+                            t-att-class="row.name === 'free_stock' ? 'table-info fw-bold' : ''">
+                            <td class="py-0" t-out="row.label"/>
+                            <td class="py-0 text-end"><t t-out="row.qty"/> <t t-out="props.record.data.product_uom[1]"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </xpath>
+        <xpath expr="//button" position="after">
+            <button t-if="props.record.data.booking_forecast" class="text-start btn btn-link d-block"
+                type="button" t-on-click="openBookingForecast">
+                <i class="oi oi-fw o_button_icon oi-arrow-right"/>
+                Booking Forecast
+            </button>
         </xpath>
     </t>
 </templates>

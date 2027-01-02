@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="view_order_form_free_stock" model="ir.ui.view">
-        <field name="name">sale.order.form.free.stock</field>
+        <field name="name">sale.order.form.booking.forecast</field>
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale_stock.view_order_form_inherit_sale_stock_qty"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='order_line']/form//widget[@name='qty_at_date_widget']" position="before">
-                <field name="free_stock_qty" invisible="1"/>
+                <field name="booking_forecast" invisible="1"/>
             </xpath>
             <xpath expr="//field[@name='order_line']/tree/widget[@name='qty_at_date_widget']" position="before">
-                <field name="free_stock_qty" column_invisible="True"/>
+                <field name="booking_forecast" column_invisible="True"/>
             </xpath>
         </field>
     </record>
