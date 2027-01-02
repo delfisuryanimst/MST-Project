@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-inherit="sale_stock.QtyAtDatePopover" t-inherit-mode="extension">
+        <xpath expr="//tbody/t[1]" position="inside">
+            <tr>
+                <td><strong>Free Stock</strong><br/><small>Not promised to any confirmed order</small></td>
+                <td class="text-end"><b t-out="props.record.data.free_stock_qty"/> <t t-out="props.record.data.product_uom[1]"/></td>
+            </tr>
+        </xpath>
+    </t>
+</templates>
