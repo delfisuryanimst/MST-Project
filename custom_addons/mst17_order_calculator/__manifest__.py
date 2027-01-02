@@ -1,6 +1,6 @@
 {
     "name": "MST Order Kalkulator",
-    "version": "17.0.1.1.0",
+    "version": "17.0.1.2.1",
     "summary": "Estimate when a product can be shipped, per product and per quotation line",
     "category": "Sales",
     "author": "Delf",

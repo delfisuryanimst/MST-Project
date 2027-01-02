@@ -203,8 +203,14 @@ class OrderCalculatorEngine(models.AbstractModel):
             order = move.sale_line_id.order_id
             if booking and "sale_order_id" in booking._fields:
                 order = booking.sale_order_id
-            # Like MST Mobile: a booking holds the stock from today, an SO counts on its delivery date.
-            date = today if booking else fields.Date.context_today(self, order.commitment_date or move.date)
+            # Dispatched (mst17_dispatch, when installed): the goods leave on the Scheduled Date of the transfer.
+            # Otherwise like MST Mobile: a booking holds the stock from today, an SO counts on its delivery date.
+            picking = move.picking_id
+            dispatched = "x_status_kirim" in picking._fields and picking.x_status_kirim == "perintah"
+            if dispatched:
+                date = fields.Date.context_today(self, picking.scheduled_date)
+            else:
+                date = today if booking else fields.Date.context_today(self, order.commitment_date or move.date)
             form = booking and "booking_id" in booking._fields and booking.booking_id
             valid = booking and (booking.expiry_date if form else booking.date_validity)
             demand.append({
@@ -215,6 +221,7 @@ class OrderCalculatorEngine(models.AbstractModel):
                 "kind": "Booking" if booking else "SO" if order else (move.picking_type_id.name or "Keluar"),
                 "number": (form or booking).name if booking else order.name or "",
                 "valid": valid and fields.Date.to_date(valid),
+                "dispatched": dispatched,
             })
 
         is_import = bool(country) and bool(env["purchase.order.line"].search_count([
@@ -467,7 +474,8 @@ class OrderCalculatorEngine(models.AbstractModel):
                 tips.append("Alternatif warna lain artikel yang sama: %s." % ", ".join(
                     "%s (%s)" % (a["name"], q(a["free"])) for a in alternatives))
         for x in data["demand"]:
-            if x["kind"] == "Booking":
+            # A dispatched booking is on its way out, so it does not come back as free stock.
+            if x["kind"] == "Booking" and not x.get("dispatched"):
                 tips.append("Ada booking %s %s (%s)%s. Kalau booking itu tidak jadi SO, stok kembali tersedia. "
                             "Koordinasikan dengan %s atau SPV bila customer Anda lebih siap." % (
                                 x["sales"] or "sales lain", q(x["qty"]), x.get("number") or "-",
@@ -491,7 +499,7 @@ class OrderCalculatorEngine(models.AbstractModel):
                 "sales": x["sales"], "qty": _fmt(x["qty"]),
                 "kind": " ".join(filter(None, [x["kind"], x.get("number")])) + (
                     " s/d " + self._date(data, (x["valid"] - data["today"]).days) if x.get("valid") else ""),
-                "date": "hari ini" if x["kind"] == "Booking" else self._date(data, x["day"]) + (" (lewat)" if x["day"] < 0 else ""),
+                "date": "hari ini" if x["kind"] == "Booking" and not x["day"] else self._date(data, x["day"]) + (" (lewat)" if x["day"] < 0 else ""),
                 "qty_value": x["qty"], "day": x["day"], "past": x["day"] < 0,
             } for x in data["demand"]],
             "sequence": [{

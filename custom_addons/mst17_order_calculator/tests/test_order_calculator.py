@@ -100,6 +100,15 @@ class TestOrderCalculator(TransactionCase):
         self.assertEqual(short["alerts"][0][:2], ("bad", "Belum cukup untuk 17 Nov"))
         self.assertEqual(short["rows"][1]["cells"][2], "Kurang 2.000")
 
+    def test_booking_tip(self):
+        """Only a booking that is not dispatched can become free again."""
+        data = self._data(rack=1000, demand=[(100, 0), (200, 3)])
+        for booking, dispatched in zip(data["demand"], (False, True)):
+            booking.update(kind="Booking", dispatched=dispatched)
+        tips = [t for t in self.engine._stock_values(data, HIST, 10, None, {})["tips"] if t.startswith("Ada booking")]
+        self.assertEqual(len(tips), 1)
+        self.assertIn("100 yd", tips[0])
+
     def test_fresh(self):
         """T-03: changing the process or the greige changes the result; import uses the import lead time."""
         data = self._data(fresh=True)
@@ -233,6 +242,33 @@ class TestOrderCalculator(TransactionCase):
         self.assertEqual(values["sequence"][1]["date"], "Hari ini")
         self.assertIn("Sisa bebas setelah order Anda", values["alerts"][0][2])
         self.assertTrue(any(tip.startswith("Ada booking Calc Sales") for tip in values["tips"]))
+
+    def test_dispatched_date(self):
+        """A dispatched delivery leaves on its Scheduled Date, the rest still on the Delivery Date of the SO."""
+        if "x_perintah_kirim_wiz" not in self.env:
+            self.skipTest("mst17_dispatch is not installed")
+        self.wh.delivery_steps = "ship_only"
+        self.env["stock.quant"]._update_available_quantity(self.product, self.wh.lot_stock_id, 1000)
+        today = fields.Date.context_today(self.engine)
+        order = self.env["sale.order"].create({
+            "partner_id": self.env["res.partner"].create({"name": "Calc Dispatch"}).id,
+            "commitment_date": fields.Datetime.now() + timedelta(days=20),
+            "order_line": [Command.create({"product_id": self.product.id, "product_uom_qty": 800})]})
+        order.action_confirm()
+
+        def demand():
+            return sorted((x["day"], x["qty"]) for x in self.engine._product_data(self.product)["demand"])
+        self.assertEqual(demand(), [(20, 800)])
+        picking = order.picking_ids
+        picking.move_ids.x_qty_kirim = 500
+        self.env["x_perintah_kirim_wiz"].create({
+            "x_picking_id": picking.id, "x_tanggal": today + timedelta(days=3)}).action_x_process()
+        self.assertEqual(demand(), [(3, 500), (20, 300)])
+
+        # 800 arrives in between: only what is left after the dispatch is free now.
+        data = self.engine._product_data(self.product)
+        data["supply"] = [{"qty": 800, "day": 8, "date": today + timedelta(days=8), "kind": "PO", "import": False}]
+        self.assertEqual(self.engine._stock_plan(data, HIST, 100, "p50")["free_now"], 500)
 
     def test_sales_user_and_own_form(self):
         """T-07 and R-01: a sales user can calculate; each user has one form and sees only their own."""
